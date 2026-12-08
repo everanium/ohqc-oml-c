@@ -1,0 +1,26 @@
+# Build artifacts
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.so.*
+*.dylib
+*.dll
+libohqc_oml.*
+*.exe
+*.out
+*.gcda
+*.gcno
+*.gcov
+coverage.info
+ohqc_oml_test
+ohqc_oml_zeroize_test
+build/
+
+# Python
+__pycache__/
+*.py[cod]
+
+# OS
+.DS_Store
