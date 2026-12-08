@@ -1,8 +1,11 @@
-## OHQC-OML: Dual-Assumption Interlocked Code-Based & Cloaked Module-Lattice KEM (`OHQC-OML-1`, `OHQC-OML-3`, `OHQC-OML-5`) C99 + Assembly Reference Library
+## OHQC-OML: Interlocked Quasi-Cyclic Code + Origami-Cloaked Module-LWE Post-Quantum KEM (`OHQC-OML-1`, `OHQC-OML-3`, `OHQC-OML-5`) C + Assembly Reference Library
 
-Standalone ISO C99 + Assembly implementation of the **OHQC-OML** dual-assumption post-quantum Key-Encapsulation Mechanism across NIST security categories 1, 3, and 5 (`OHQC-OML-1`, `OHQC-OML-3`, `OHQC-OML-5`), interlocking the quasi-cyclic binary code-based **OHQC** backbone (`GF(2)[X]/(X^n - 1)`) with a NIST FIPS 203 **ML-KEM** module-lattice rung (`Z_3329[X]/(X^256 + 1)`), `Origami-512` epistemic ciphertext cloaking, and a transcript-bound `Origami-512` combiner (`OrigamiDerive` over `SHAKE256` transcript digests).
+C99 + Assembly reference implementation of the **OHQC-OML** hybrid post-quantum key encapsulation mechanism across NIST Security Categories 1, 3, and 5 (**`OHQC-OML-1`**, **`OHQC-OML-3`**, **`OHQC-OML-5`**), interlocking an **`OHQC`** Hamming Quasi-Cyclic syndrome-decoding backbone over `GF(2)[X]/(X^n - 1)` with an **`Origami-512`**-cloaked **NIST FIPS 203 `ML-KEM`** Module-LWE rung over `Z_3329[X]/(X^256 + 1)`:
+1. **Orthogonal Dual-Assumption `IND-CCA2` Survival (`QCSD AND Module-LWE`)**: Combines a code-based `OHQC-{1,3,5}` primary strand with a lattice-based `ML-KEM-{768,1024}` secondary strand through a full-transcript dual-stream `OrigamiDerive` (`SHAKE256 ⊕ Origami-512`) split-PRF combiner, retaining `IND-CCA2` confidentiality whenever at least one hard problem remains intractable.
+2. **Epistemic Ciphertext Cloaking of the Lattice Strand (`OHQC-OML-v1-CLOAK`)**: Masks the serialized `ML-KEM` ciphertext `ct_2` under a pseudorandom pad derived via `OrigamiDerive` from the `OHQC` shared secret `ss_1`, `pkDigest`, and `H(ct_1)`. Without breaking the `OHQC` quasi-cyclic syndrome-decoding ciphertext `ct_1`, an external observer sees a uniform random bitstring in place of the `(u, v)` Module-LWE ciphertext components.
+3. **Strict Dual Public-Key Canonicality & Constant-Time Zero-Allocation Execution**: Enforces both `OHQC` unused trailing-bit rejection (`0xE0 / 0xF8 / 0xE0`) and the mandatory FIPS 203 Section 7.2 constant-time `< 3329` encapsulation-key modulus check across all `256 * k` 12-bit polynomial coefficients, paired with unconditional Fujisaki-Okamoto re-encryption in both strands, zero dynamic heap allocations, and canary-verified stack/SIMD/GPR scrubbing across all execution tiers.
 
-Built on **[`everanium/ohqc-c`](https://github.com/everanium/ohqc-c)**. Companion Go + Plan 9 Assembly reference library: **[`everanium/ohqc-oml`](https://github.com/everanium/ohqc-oml)**.
+Built on **[`everanium/ohqc-c`](https://github.com/everanium/ohqc-c)**. Companion Go + Assembly reference library: **[`everanium/ohqc-oml`](https://github.com/everanium/ohqc-oml)**.
 
 [![C Standard: C99 / C11](https://img.shields.io/badge/C-C99_%2F_C11-blue.svg)](ohqc_oml.h)
 [![static-analysis: passing](https://img.shields.io/badge/static--analysis-passing-green)](Makefile)
@@ -27,23 +30,6 @@ Built on **[`everanium/ohqc-c`](https://github.com/everanium/ohqc-c)**. Companio
 
 ---
 
-## Parameter Sets
-
-| Parameter | `OHQC-OML-1` (Cat 1) | `OHQC-OML-3` (Cat 3) | `OHQC-OML-5` (Cat 5) |
-| :--- | :---: | :---: | :---: |
-| Primary code-based rung (`GF(2)[X]/(X^n - 1)`) | `OHQC-1` (`n = 17,669`) | `OHQC-3` (`n = 35,851`) | `OHQC-5` (`n = 57,637`) |
-| Secondary lattice rung (`Z_3329[X]/(X^256 + 1)`) | `ML-KEM-768` (`k = 3`) | `ML-KEM-1024` (`k = 4`) | `ML-KEM-1024` (`k = 4`) |
-| Primary / Secondary Public Key (`pk1` / `pk2`) | `2,241 B` / `1,184 B` | `4,514 B` / `1,568 B` | `7,237 B` / `1,568 B` |
-| **Composite Public Key (`pk1 \|\| pk2`)** | **`3,425 B`** | **`6,082 B`** | **`8,805 B`** |
-| **Compact Secret Key Seed (`dk1[32] \|\| d[32] \|\| z[32]`)** | **`96 B`** | **`96 B`** | **`96 B`** |
-| Primary / Cloaked Secondary Ciphertext (`ct1` / `ct2_cloaked`) | `4,433 B` / `1,088 B` | `8,978 B` / `1,568 B` | `14,421 B` / `1,568 B` |
-| **Composite Ciphertext (`ct1 \|\| ct2_cloaked`)** | **`5,521 B`** | **`10,546 B`** | **`15,989 B`** |
-| Shared Secret bytes (`ss`) | **`32 B`** | **`32 B`** | **`32 B`** |
-| Encapsulation Coins (`coins1 \|\| coins2`) | `64 B` (`32 + 32`) | `72 B` (`40 + 32`) | `80 B` (`48 + 32`) |
-| Primary / Secondary `log2(DFR)` | `-127.9` / `-164.8` | `-196.4` / `-174.8` | `-257.0` / `-174.8` |
-
----
-
 ## Public API (`ohqc_oml.h`)
 
 **See [`API.md`](API.md) for the complete function-by-function C99 specification, pre-expanded key structures, standalone FIPS 203 `ML-KEM` functions, constants, and PQClean / SUPERCOP wrapper interfaces.**
@@ -56,6 +42,38 @@ Built on **[`everanium/ohqc-c`](https://github.com/everanium/ohqc-c)**. Companio
 | **[Pre-Expanded High-Throughput KEM](API.md#32-pre-expanded-high-throughput-kem-api)** | `ohqc_oml{1,3,5}_pk_t`, `ohqc_oml{1,3,5}_sk_t`, `ohqc_oml{1,3,5}_pk_parse`, `ohqc_oml{1,3,5}_sk_expand`, `ohqc_oml{1,3,5}_encaps_pk{,_derand}`, `ohqc_oml{1,3,5}_decaps`, `ohqc_oml{1,3,5}_sk_zeroize` | Cached RAM structs | Amortizes `OHQC` `h` expansion, pre-transposed `ML-KEM` `a_hat_t` matrix generation, `(x, y, s_hat)` key schedules, and `pk_digest` hashing across repeated calls |
 | **[Standalone FIPS 203 `ML-KEM`](API.md#4-standalone-nist-fips-203-deterministic-ml-kem-apis-ml-kem-768-ml-kem-1024)** | `ohqc_oml_mlkem{768,1024}_{keygen_derand,encaps_derand,decaps_seed}` | 32–1,568 B | Deterministic NIST FIPS 203 `ML-KEM-768` and `ML-KEM-1024` reference/SIMD entry points |
 | **[PQClean & SUPERCOP Wrappers](API.md#5-pqclean-and-supercop-c99-wrappers-pqclean-supercop)** | `pqclean/crypto_kem/ohqc-oml-{1,3,5}/clean/`, `supercop/crypto_kem/ohqcoml{1,3,5}/ref/` | 96–15,989 B | Drop-in `PQClean` (`clean`) and `SUPERCOP` (`eBACS` `ref`) C99 `crypto_kem` packages |
+
+---
+
+## Cryptographic Constructions & Parameters
+
+### 1. Parameter Suites (`OHQC-OML-1`, `OHQC-OML-3`, `OHQC-OML-5`)
+
+| Parameter / Wire Object | `OHQC-OML-1` (NIST Cat 1) | `OHQC-OML-3` (NIST Cat 3) | `OHQC-OML-5` (NIST Cat 5) |
+| :--- | :---: | :---: | :---: |
+| `ParamSet` ID (`uint8_t`) | `1` (`0x01`) | `3` (`0x03`) | `5` (`0x05`) |
+| Primary Code Backbone (`pk_1`, `ct_1`) | `OHQC-1` (`n = 17,669`) | `OHQC-3` (`n = 35,851`) | `OHQC-5` (`n = 57,637`) |
+| Cloaked Lattice Rung (`pk_2`, `ct_2`) | `ML-KEM-768` (`k = 3`, `d_u = 10`, `d_v = 4`) | `ML-KEM-1024` (`k = 4`, `d_u = 11`, `d_v = 5`) | `ML-KEM-1024` (`k = 4`, `d_u = 11`, `d_v = 5`) |
+| `pk_1` / `pk_2` Component Sizes | `2,241` B / `1,184` B | `4,514` B / `1,568` B | `7,237` B / `1,568` B |
+| **Composite Public Key Size** (`pk_1 \|\| pk_2`) | **`3,425` B** | **`6,082` B** | **`8,805` B** |
+| `ct_1` / `ct_2_cloaked` Component Sizes | `4,433` B / `1,088` B | `8,978` B / `1,568` B | `14,421` B / `1,568` B |
+| **Composite Ciphertext Size** (`ct_1 \|\| ct_2_cloaked`) | **`5,521` B** | **`10,546` B** | **`15,989` B** |
+| **Secret Key Seed Size** (`dk_1 [32] \|\| d [32] \|\| z [32]`) | **`96` B** | **`96` B** | **`96` B** |
+| **Encapsulation Coins Size** (`coins_1 \|\| coins_2`) | **`64` B** (`32 + 32`) | **`72` B** (`40 + 32`) | **`80` B** (`48 + 32`) |
+| **Shared Secret Size** (`ss`) | **`32` B** | **`32` B** | **`32` B** |
+| Isolated Strand Decryption Failure Rates (`OHQC` / `ML-KEM`) | `2^-127.9` / `2^-164.8` | `2^-196.4` / `2^-174.8` | `2^-257.0` / `2^-174.8` |
+
+---
+
+### 2. Interlocking Protocol & Failure Isolation
+
+1. **Independent Key Generation & Dual Canonicality Validation**:
+   - `ohqc_oml{1,3,5}_keygen_derand` splits the 96-byte seed into `(seed_1 [32], d [32], z [32])`, generates `(pk_1, dk_1)` via `OHQC` and `pk_2` via final FIPS 203 `ML-KEM.KeyGen_internal(d, z)`, and outputs `pk = pk_1 || pk_2`.
+   - `ohqc_oml{1,3,5}_pk_parse` and `ohqc_oml{1,3,5}_encaps*` validate both `pk_1` (rejecting non-zero unused high bits in the final byte of `s`) and `pk_2` (scanning all `256 * k` 12-bit coefficients in constant time with zero early exit and rejecting any coefficient `>= 3329`).
+2. **Causal Backbone Cloaking & Transcript-Bound Split-PRF Combiner**:
+   - Encapsulation computes `(ct_1, ss_1)` under `OHQC` and `(ct_2, ss_2)` under `ML-KEM`, derives `mask_2 = OrigamiDerive("OHQC-OML-v1-CLOAK", ss_1, paramID || pk_digest || h_1)`, cloaks `ct_2_cloaked = ct_2 ⊕ mask_2`, hashes `h_2 = SHAKE256("OHQC-OML-v1-CT2" || paramID || ct_2_cloaked)`, and derives `ss = OrigamiDerive("OHQC-OML-v1-COMB", ss_1 || ss_2, paramID || pk_digest || h_1 || h_2)`.
+   - Decapsulation executes 100% branchlessly on ciphertext content: `OHQC.Decaps` recovers `ss_1` (or its constant-time implicit-rejection pseudorandom key on `ct_1` tamper), uncloaks `ct_2_hat = ct_2_cloaked ⊕ mask_2`, executes `ML-KEM.Decaps_internal` (with unconditional FO re-encryption and `J(z || ct_2_hat)` implicit rejection), and combines `(ss_1, ss_2)` with the full `(paramID, pk_digest, h_1, h_2)` transcript.
+   - Modifying any bit of `ct_1` alters both `ss_1` and `h_1`, simultaneously scrambling `mask_2` (cascading into `ML-KEM` implicit rejection on `ct_2_hat`) and shifting the `OHQC-OML-v1-COMB` transcript context. Modifying any bit of `ct_2_cloaked` alters `h_2` and triggers `ML-KEM` implicit rejection without perturbing `OHQC` decoding.
 
 ---
 
@@ -141,7 +159,17 @@ Adding the interlocked `ML-KEM` rung, `Origami-512` ciphertext cloaking, and tra
 
 ---
 
-## Build, Test, and Reproduce
+## Cryptanalytic & Algebraic Verification Suite (`analysis/`)
+
+[`everanium/ohqc-oml/analysis/README.md`](https://github.com/everanium/ohqc-oml/blob/main/analysis/README.md) provides reproducible verification tools validating the security, failure-rate, and algebraic properties of `OHQC-OML`:
+- **Dual-Strand QROM `IND-CCA2` Survival Bounds**: Evaluates hybrid split-PRF combiner bounds across `OHQC-OML-1`, `OHQC-OML-3`, and `OHQC-OML-5`.
+- **Decryption Failure Rate (DFR) Isolation**: Verifies independent strand failure bounds (`OHQC`: `2^-127.9 / 2^-196.4 / 2^-257.0`; `ML-KEM`: `2^-164.8 / 2^-174.8`) and confirms zero error-amplification coupling across strands.
+- **`Origami-512` Cloaking Indistinguishability & Wire Efficiency**: Audits `ct_2_cloaked` bit/byte uniformity, avalanche diffusion, and composite bandwidth overhead across categories.
+- **Canonical KAT Reproduction**: Cross-verifies all 10 standalone `ML-KEM-{768,1024}` and 15 `OHQC-OML-{1,3,5}` canonical test vectors.
+
+---
+
+## Reproduce
 
 `libohqc_oml` compiles the sibling **[`everanium/ohqc-c`](https://github.com/everanium/ohqc-c)** source tree directly into `libohqc_oml.a` and `libohqc_oml.so` with `-DOHQC_API=` (hidden symbol visibility), producing a self-contained library whose public header (`ohqc_oml.h`) and exported symbol table (`ohqc_oml*`) require no external headers or companion link flags at application link time.
 
@@ -251,6 +279,30 @@ int main(void) {
     return ok ? 0 : 1;
 }
 ```
+
+---
+
+## References
+
+1. **Module-Lattice-Based Key-Encapsulation Mechanism Standard (ML-KEM)**
+   National Institute of Standards and Technology (NIST).
+   *Federal Information Processing Standards Publication 203 (FIPS 203)*, August 2024, [doi:10.6028/NIST.FIPS.203](https://doi.org/10.6028/NIST.FIPS.203).
+
+2. **Hamming Quasi-Cyclic (HQC): A Code-Based Key Encapsulation Mechanism**
+   Carlos Aguilar Melchor, Nicolas Aragon, Slim Bettaieb, Loic Bidoux, Olivier Blazy, Jean-Christophe Deneuville, Philippe Gaborit, Edoardo Persichetti, Gilles Zemor, Jurjen Bos.
+   *IEEE Transactions on Information Theory*, vol. 64, no. 5, 2018, and NIST Post-Quantum Cryptography Standardization Selection (2025).
+
+3. **KEM Combiners**
+   Federico Giacon, Felix Heuer, Bertram Poettering.
+   *Public-Key Cryptography (PKC 2018)*, Part I, LNCS vol. 10769, pp. 190–218, [IACR ePrint 2018/024](https://eprint.iacr.org/2018/024); and Nina Bindel, Jacqueline Brendel, Marc Fischlin, Brian Goncalves, Douglas Stebila, *Hybrid Key Encapsulation Mechanisms and Authenticated Key Exchange*, *PQCrypto 2019*, [IACR ePrint 2018/903](https://eprint.iacr.org/2018/903).
+
+4. **A Modular Analysis of the Fujisaki-Okamoto Transformation**
+   Dennis Hofheinz, Kathrin Hovelmanns, Eike Kiltz.
+   *Theory of Cryptography Conference (TCC 2017)*, Part I, LNCS vol. 10677, pp. 341–371, [IACR ePrint 2017/604](https://eprint.iacr.org/2017/604).
+
+5. **SHA-3 Standard: Permutation-Based Hash and Extendable-Output Functions**
+   National Institute of Standards and Technology (NIST).
+   *Federal Information Processing Standards Publication 202 (FIPS 202)*, August 2015, [doi:10.6028/NIST.FIPS.202](https://doi.org/10.6028/NIST.FIPS.202).
 
 ---
 
