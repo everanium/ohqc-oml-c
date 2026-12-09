@@ -1051,6 +1051,15 @@ static void test_oml_kats_and_wrappers(void) {
     size_t idx;
 
     /* NULL argument guards */
+    ohqc_oml_zeroize(NULL, 0U);
+    ohqc_oml_zeroize(ss_enc, 0U);
+    ohqc_oml1_sk_zeroize(NULL);
+    ohqc_oml3_sk_zeroize(NULL);
+    ohqc_oml5_sk_zeroize(NULL);
+    (void)ohqc_oml_cpu_has_pclmul();
+    (void)ohqc_oml_cpu_has_avx2();
+    (void)ohqc_oml_cpu_has_avx512();
+    (void)ohqc_oml_cpu_has_arm64_pmull();
     check_true("oml1 NULL checks",
                ohqc_oml1_keygen_derand(NULL, dk_out, seed) == -1 &&
                ohqc_oml1_keygen(NULL, dk_out) == -1 &&
@@ -1062,6 +1071,28 @@ static void test_oml_kats_and_wrappers(void) {
                ohqc_oml1_encaps_pk(NULL, ss_enc, &pk1_exp) == -1 &&
                ohqc_oml1_encaps_pk_derand(NULL, ss_enc, &pk1_exp, coins) == -1 &&
                ohqc_oml1_decaps(NULL, ct_buf, &sk1_exp) == -1);
+    check_true("oml3 NULL checks",
+               ohqc_oml3_keygen_derand(NULL, dk_out, seed) == -1 &&
+               ohqc_oml3_keygen(NULL, dk_out) == -1 &&
+               ohqc_oml3_encaps_derand(NULL, ss_enc, pk_buf, coins) == -1 &&
+               ohqc_oml3_encaps(NULL, ss_enc, pk_buf) == -1 &&
+               ohqc_oml3_decaps_seed(NULL, ct_buf, seed) == -1 &&
+               ohqc_oml3_pk_parse(NULL, pk_buf) == -1 &&
+               ohqc_oml3_sk_expand(NULL, seed) == -1 &&
+               ohqc_oml3_encaps_pk(NULL, ss_enc, &pk3_exp) == -1 &&
+               ohqc_oml3_encaps_pk_derand(NULL, ss_enc, &pk3_exp, coins) == -1 &&
+               ohqc_oml3_decaps(NULL, ct_buf, &sk3_exp) == -1);
+    check_true("oml5 NULL checks",
+               ohqc_oml5_keygen_derand(NULL, dk_out, seed) == -1 &&
+               ohqc_oml5_keygen(NULL, dk_out) == -1 &&
+               ohqc_oml5_encaps_derand(NULL, ss_enc, pk_buf, coins) == -1 &&
+               ohqc_oml5_encaps(NULL, ss_enc, pk_buf) == -1 &&
+               ohqc_oml5_decaps_seed(NULL, ct_buf, seed) == -1 &&
+               ohqc_oml5_pk_parse(NULL, pk_buf) == -1 &&
+               ohqc_oml5_sk_expand(NULL, seed) == -1 &&
+               ohqc_oml5_encaps_pk(NULL, ss_enc, &pk5_exp) == -1 &&
+               ohqc_oml5_encaps_pk_derand(NULL, ss_enc, &pk5_exp, coins) == -1 &&
+               ohqc_oml5_decaps(NULL, ct_buf, &sk5_exp) == -1);
     check_true("ohqc_oml_randombytes checks",
                ohqc_oml_randombytes(ss_enc, 32U) == 0 &&
                ohqc_oml_randombytes(NULL, 0U) == 0 &&
@@ -1276,6 +1307,52 @@ static void test_oml_kats_and_wrappers(void) {
     }
 
     /* PQClean & SUPERCOP randomized round-trips across all 3 levels */
+    {
+        static const int16_t a9[9][256] = {{7}};
+        static const int16_t b9[9][256] = {{11}};
+        static int16_t r_acc[256], r_ref[256];
+        static int16_t ntt4[4][256], ntt4_ref[4][256];
+        static const uint8_t dup_coords[4][2] = {{0U, 1U}, {1U, 0U}, {0U, 1U}, {1U, 0U}};
+        ohqc_oml_sponge_ctx_t sp_ctx;
+
+        ohqc_oml_sponge_init(&sp_ctx, OHQC_OML_SHAKE256_RATE, 0x1FU);
+        ohqc_oml_sponge_absorb(&sp_ctx, NULL, 0U);
+        ohqc_oml_sponge_squeeze(&sp_ctx, ss_enc, 8U);
+        ohqc_oml_sponge_finalize(&sp_ctx);
+        ohqc_oml_sponge_zeroize(&sp_ctx);
+
+        ohqc_oml_polyvec_basemul_acc_purec(r_ref, a9, b9, 9U);
+        ohqc_oml_polyvec_basemul_acc_dispatch(r_acc, a9, b9, 9U);
+        check_true("basemul_acc k=9 fallback parity", memcmp(r_acc, r_ref, sizeof(r_acc)) == 0);
+
+        ohqc_oml_sample_ntt_x4_purec(ntt4_ref, seed, dup_coords);
+        ohqc_oml_sample_ntt_x4_dispatch(ntt4, seed, dup_coords);
+        check_true("sample_ntt_x4 pair-dup parity", memcmp(ntt4, ntt4_ref, sizeof(ntt4)) == 0);
+
+        check_true("oml1_encaps_pk roundtrip",
+                   ohqc_oml1_sk_expand(&sk1_exp, dk_out) == 0 &&
+                   ohqc_oml1_pk_parse(&pk1_exp, sk1_exp.pk.pk_bytes) == 0 &&
+                   ohqc_oml1_encaps_pk(ct_buf, ss_enc, &pk1_exp) == 0 &&
+                   ohqc_oml1_decaps(ss_dec, ct_buf, &sk1_exp) == 0 &&
+                   memcmp(ss_enc, ss_dec, 32U) == 0);
+        ohqc_oml1_sk_zeroize(&sk1_exp);
+
+        check_true("oml3_encaps_pk roundtrip",
+                   ohqc_oml3_sk_expand(&sk3_exp, dk_out) == 0 &&
+                   ohqc_oml3_pk_parse(&pk3_exp, sk3_exp.pk.pk_bytes) == 0 &&
+                   ohqc_oml3_encaps_pk(ct_buf, ss_enc, &pk3_exp) == 0 &&
+                   ohqc_oml3_decaps(ss_dec, ct_buf, &sk3_exp) == 0 &&
+                   memcmp(ss_enc, ss_dec, 32U) == 0);
+        ohqc_oml3_sk_zeroize(&sk3_exp);
+
+        check_true("oml5_encaps_pk roundtrip",
+                   ohqc_oml5_sk_expand(&sk5_exp, dk_out) == 0 &&
+                   ohqc_oml5_pk_parse(&pk5_exp, sk5_exp.pk.pk_bytes) == 0 &&
+                   ohqc_oml5_encaps_pk(ct_buf, ss_enc, &pk5_exp) == 0 &&
+                   ohqc_oml5_decaps(ss_dec, ct_buf, &sk5_exp) == 0 &&
+                   memcmp(ss_enc, ss_dec, 32U) == 0);
+        ohqc_oml5_sk_zeroize(&sk5_exp);
+    }
     check_true("PQClean OHQC-OML-1 roundtrip",
                PQCLEAN_OHQCOML1_CLEAN_crypto_kem_keypair(pk_buf, dk_out) == 0 &&
                PQCLEAN_OHQCOML1_CLEAN_crypto_kem_enc(ct_buf, ss_enc, pk_buf) == 0 &&
@@ -1977,6 +2054,9 @@ int main(int argc, char **argv) {
     check_true("ohqc_oml_use_hardware_acceleration(purec) == false",
                !ohqc_oml_use_hardware_acceleration());
     check_true("ohqc_oml_set_tier(invalid)", ohqc_oml_set_tier("nonexistent") == -1);
+    check_true("ohqc_oml_set_tier(too_long)",
+               ohqc_oml_set_tier("0123456789012345678901234567890123456789") == -1);
+    (void)ohqc_oml_set_tier("arm64");
     check_true("ohqc_oml_set_tier(NULL)", ohqc_oml_set_tier(NULL) == -1);
     check_true("ohqc_oml_set_tier(whitespace)", ohqc_oml_set_tier("  \t\n ") == -1);
 
@@ -1986,6 +2066,12 @@ int main(int argc, char **argv) {
                ohqc_oml_set_tier("auto") == 0 &&
                ohqc_oml_tier_code() == OHQC_OML_TIER_PUREC &&
                ohqc_tier_code() == OHQC_TIER_PUREC);
+    (void)setenv("OHQC_OML_FORCE_TIER", "invalid_tier_xyz", 1);
+    check_true("env OHQC_OML_FORCE_TIER=invalid fallback", ohqc_oml_set_tier("auto") == 0);
+    if (!ohqc_oml_tier_supported(OHQC_OML_TIER_ARM64)) {
+        (void)setenv("OHQC_OML_FORCE_TIER", "arm64", 1);
+        check_true("env OHQC_OML_FORCE_TIER=arm64 unsupported fallback", ohqc_oml_set_tier("auto") == 0);
+    }
     (void)unsetenv("OHQC_OML_FORCE_TIER");
 
     (void)setenv("OHQC_OML_TIER", "purec", 1);

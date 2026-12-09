@@ -9,6 +9,7 @@ Built on **[`everanium/ohqc-c`](https://github.com/everanium/ohqc-c)**. Companio
 
 [![C Standard: C99 / C11](https://img.shields.io/badge/C-C99_%2F_C11-blue.svg)](ohqc_oml.h)
 [![static-analysis: passing](https://img.shields.io/badge/static--analysis-passing-green)](Makefile)
+[![Coverage](https://img.shields.io/badge/coverage-98%25-brightgreen)](https://github.com/everanium/ohqc-oml-c)
 [![License: Apache-2.0 / MIT](https://img.shields.io/badge/License-Apache_2.0_OR_MIT-blue.svg)](#license)
 
 ---
