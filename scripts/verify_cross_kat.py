@@ -3,6 +3,8 @@
 # Dual-licensed under Apache-2.0 OR MIT.
 """Cross-language tier-by-tier KAT parity harness comparing Go (ohqc-oml) and C (ohqc-oml-c)."""
 
+from __future__ import annotations
+
 import os
 from pathlib import Path
 import platform
@@ -411,8 +413,8 @@ def main() -> int:
         (go_mod_dir / "go.mod").write_text(
             f"module godump\n\ngo 1.24\n\n"
             f"require (\n"
-            f"\tgithub.com/everanium/ohqc v0.1.1\n"
-            f"\tgithub.com/everanium/ohqc-oml v0.1.1\n"
+            f"\tgithub.com/everanium/ohqc v0.1.2\n"
+            f"\tgithub.com/everanium/ohqc-oml v0.1.2\n"
             f")\n\n"
             f"replace github.com/everanium/ohqc => {OHQC_GO_REPO}\n"
             f"replace github.com/everanium/ohqc-oml => {GO_REPO}\n",

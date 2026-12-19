@@ -63,18 +63,24 @@ int ohqc_oml_randombytes(uint8_t *buf, size_t len) {
 }
 
 static OHQC_OML_NOINLINE OHQC_OML_NO_STACK_PROTECTOR void ohqc_oml_wipe_stack(void) {
+    uint64_t frame[5120];
 #if defined(__GNUC__) || defined(__clang__)
-    uint64_t frame[512];
     const void *fp = __builtin_frame_address(0);
     memset(frame, 0, sizeof(frame));
     __asm__ __volatile__("" : : "r"(frame), "r"(fp) : "memory");
 #else
-    volatile uint64_t frame[512];
-    size_t i;
-    for (i = 0U; i < 512U; i++) {
-        frame[i] = 0ULL;
-    }
-    ohqc_oml_compiler_barrier();
+    ohqc_oml_secure_wipe(frame, sizeof(frame));
+#endif
+}
+
+static OHQC_OML_NOINLINE OHQC_OML_NO_STACK_PROTECTOR void ohqc_oml_wipe_leaf_stack(void) {
+    uint64_t frame[1152];
+#if defined(__GNUC__) || defined(__clang__)
+    const void *fp = __builtin_frame_address(0);
+    memset(frame, 0, sizeof(frame));
+    __asm__ __volatile__("" : : "r"(frame), "r"(fp) : "memory");
+#else
+    ohqc_oml_secure_wipe(frame, sizeof(frame));
 #endif
 }
 
@@ -664,16 +670,31 @@ static void mlkem_expand_matrix(
     uint8_t coords[4][2];
     size_t total = k * k;
     size_t base = 0U;
+    size_t cur_row = 0U;
+    size_t cur_col = 0U;
 
     while (base < total) {
         size_t rem = total - base;
         size_t take = (rem < 4U) ? rem : 4U;
+        size_t base_row = cur_row;
+        size_t base_col = cur_col;
         size_t lane;
 
         for (lane = 0U; lane < 4U; lane++) {
-            size_t idx = (lane < take) ? (base + lane) : base;
-            size_t row = idx / k;
-            size_t col = idx % k;
+            size_t row;
+            size_t col;
+            if (lane < take) {
+                row = cur_row;
+                col = cur_col;
+                cur_col++;
+                if (cur_col == k) {
+                    cur_col = 0U;
+                    cur_row++;
+                }
+            } else {
+                row = base_row;
+                col = base_col;
+            }
             if (transposed != 0) {
                 /* a_hat_t[row][col] = A_hat[col][row] = SampleNTT(XOF(rho, row, col)) */
                 coords[lane][0] = (uint8_t)row;
@@ -782,6 +803,7 @@ static OHQC_OML_NOINLINE void mlkem_keygen_core(
     if (s_hat_out == NULL) {
         ohqc_oml_secure_wipe(s_local, sizeof(s_local));
     }
+    ohqc_oml_wipe_leaf_stack();
 }
 
 /* Validates ek[0..384*k-1] (< 3329 across all 256*k coefficients in constant time),
@@ -900,6 +922,7 @@ static OHQC_OML_NOINLINE void mlkem_kpke_encrypt(
     ohqc_oml_secure_wipe(e2, sizeof(e2));
     ohqc_oml_secure_wipe(batch, sizeof(batch));
     ohqc_oml_secure_wipe(poly, sizeof(poly));
+    ohqc_oml_wipe_leaf_stack();
 }
 
 static OHQC_OML_NOINLINE void mlkem_encaps_preparsed(
@@ -998,6 +1021,7 @@ static OHQC_OML_NOINLINE void mlkem_decaps_preexpanded(
     ohqc_oml_secure_wipe(kr, sizeof(kr));
     ohqc_oml_secure_wipe(k_bar, sizeof(k_bar));
     ohqc_oml_secure_wipe(ct_prime, ct_len);
+    ohqc_oml_wipe_leaf_stack();
 }
 
 /* =========================================================================
@@ -1239,6 +1263,7 @@ static OHQC_OML_NOINLINE void oml_cloak_and_combine_encaps(
     ohqc_oml_secure_wipe(mask2, ct2_len);
     ohqc_oml_secure_wipe(comb_seed, sizeof(comb_seed));
     ohqc_oml_secure_wipe(ctx_buf, sizeof(ctx_buf));
+    ohqc_oml_wipe_leaf_stack();
 }
 
 static OHQC_OML_NOINLINE void oml_uncloak_and_combine_decaps(
@@ -1289,6 +1314,7 @@ static OHQC_OML_NOINLINE void oml_uncloak_and_combine_decaps(
     ohqc_oml_secure_wipe(ss2, sizeof(ss2));
     ohqc_oml_secure_wipe(comb_seed, sizeof(comb_seed));
     ohqc_oml_secure_wipe(ctx_buf, sizeof(ctx_buf));
+    ohqc_oml_wipe_leaf_stack();
 }
 
 /* =========================================================================
@@ -1307,7 +1333,7 @@ static inline const void *oml_opaque_const(const void *p) {
 
 /* NOLINTBEGIN(bugprone-macro-parentheses) */
 #define OHQC_OML_DEFINE_LEVEL_API(LVL, PK_T, SK_T, BASE_PK_T, BASE_SK_T) \
-    static int oml##LVL##_pk_parse_core( \
+    static OHQC_OML_NOINLINE int oml##LVL##_pk_parse_core( \
         PK_T *out_pk, \
         const uint8_t pk_bytes[OHQC_OML##LVL##_PUBLIC_KEY_SIZE]) { \
         int rc1, rc2; \
@@ -1331,7 +1357,7 @@ static inline const void *oml_opaque_const(const void *p) {
             OHQC_OML##LVL##_PUBLIC_KEY_SIZE); \
         return 0; \
     } \
-    static int oml##LVL##_sk_expand_core( \
+    static OHQC_OML_NOINLINE int oml##LVL##_sk_expand_core( \
         SK_T *out_sk, \
         const uint8_t dk_seed[OHQC_OML##LVL##_SECRET_KEY_SEED_SIZE]) { \
         uint8_t seed_copy[OHQC_OML_SECRET_KEY_SEED_SIZE]; \
@@ -1364,7 +1390,7 @@ static inline const void *oml_opaque_const(const void *p) {
         ohqc_oml_secure_wipe(seed_copy, sizeof(seed_copy)); \
         return 0; \
     } \
-    static int oml##LVL##_keygen_derand_core( \
+    static OHQC_OML_NOINLINE int oml##LVL##_keygen_derand_core( \
         uint8_t pk[OHQC_OML##LVL##_PUBLIC_KEY_SIZE], \
         uint8_t dk_seed[OHQC_OML##LVL##_SECRET_KEY_SEED_SIZE], \
         const uint8_t seed[OHQC_OML##LVL##_SECRET_KEY_SEED_SIZE]) { \
@@ -1386,7 +1412,7 @@ static inline const void *oml_opaque_const(const void *p) {
         ohqc_oml_secure_wipe(dk1_tmp, sizeof(dk1_tmp)); \
         return 0; \
     } \
-    static int oml##LVL##_encaps_pk_derand_core( \
+    static OHQC_OML_NOINLINE int oml##LVL##_encaps_pk_derand_core( \
         uint8_t ct[OHQC_OML##LVL##_CIPHERTEXT_SIZE], \
         uint8_t ss[OHQC_OML##LVL##_SHARED_SECRET_SIZE], \
         const PK_T *pk, \
@@ -1423,7 +1449,7 @@ static inline const void *oml_opaque_const(const void *p) {
         ohqc_oml_secure_wipe(ct2_plain, sizeof(ct2_plain)); \
         return 0; \
     } \
-    static int oml##LVL##_decaps_core( \
+    static OHQC_OML_NOINLINE int oml##LVL##_decaps_core( \
         uint8_t ss[OHQC_OML##LVL##_SHARED_SECRET_SIZE], \
         const uint8_t ct[OHQC_OML##LVL##_CIPHERTEXT_SIZE], \
         const SK_T *sk) { \
@@ -1497,6 +1523,7 @@ static inline const void *oml_opaque_const(const void *p) {
             return -1; \
         } \
         if (ohqc_oml_randombytes(seed, sizeof(seed)) != 0) { \
+            ohqc_oml_secure_wipe(seed, sizeof(seed)); \
             return -1; \
         } \
         rc = oml##LVL##_keygen_derand_core(pk, dk_seed, seed); \
@@ -1529,6 +1556,7 @@ static inline const void *oml_opaque_const(const void *p) {
             return -1; \
         } \
         if (ohqc_oml_randombytes(coins, sizeof(coins)) != 0) { \
+            ohqc_oml_secure_wipe(coins, sizeof(coins)); \
             return -1; \
         } \
         rc = oml##LVL##_encaps_pk_derand_core(ct, ss, pk, coins); \
@@ -1548,10 +1576,12 @@ static inline const void *oml_opaque_const(const void *p) {
             return -1; \
         } \
         if (oml##LVL##_pk_parse_core(&parsed, pk) != 0) { \
+            ohqc_oml_secure_wipe(&parsed, sizeof(parsed)); \
             ohqc_oml_clobber_scratch_regs(); \
             return -1; \
         } \
         rc = oml##LVL##_encaps_pk_derand_core(ct, ss, &parsed, coins); \
+        ohqc_oml_secure_wipe(&parsed, sizeof(parsed)); \
         ohqc_oml_wipe_stack(); \
         ohqc_oml_clobber_scratch_regs(); \
         return rc; \
@@ -1567,15 +1597,19 @@ static inline const void *oml_opaque_const(const void *p) {
             return -1; \
         } \
         if (oml##LVL##_pk_parse_core(&parsed, pk) != 0) { \
+            ohqc_oml_secure_wipe(&parsed, sizeof(parsed)); \
             ohqc_oml_clobber_scratch_regs(); \
             return -1; \
         } \
         if (ohqc_oml_randombytes(coins, sizeof(coins)) != 0) { \
+            ohqc_oml_secure_wipe(coins, sizeof(coins)); \
+            ohqc_oml_secure_wipe(&parsed, sizeof(parsed)); \
             ohqc_oml_clobber_scratch_regs(); \
             return -1; \
         } \
         rc = oml##LVL##_encaps_pk_derand_core(ct, ss, &parsed, coins); \
         ohqc_oml_secure_wipe(coins, sizeof(coins)); \
+        ohqc_oml_secure_wipe(&parsed, sizeof(parsed)); \
         ohqc_oml_wipe_stack(); \
         ohqc_oml_clobber_scratch_regs(); \
         return rc; \

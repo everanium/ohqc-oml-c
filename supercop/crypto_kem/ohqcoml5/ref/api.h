@@ -12,7 +12,7 @@
 #define CRYPTO_PUBLICKEYBYTES  8805
 #define CRYPTO_CIPHERTEXTBYTES 15989
 #define CRYPTO_BYTES           32
-#define CRYPTO_VERSION         "0.1.1"
+#define CRYPTO_VERSION         "0.1.2"
 
 int crypto_kem_keypair(
     unsigned char *pk,

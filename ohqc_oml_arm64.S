@@ -3021,8 +3021,10 @@ OHQC_OML_FUNC_START(ohqc_oml_polyvec_basemul_acc_arm64)
     mov x7, #16
 .Lbm_arm_blk:
     ld1 { v26.8h, v27.8h }, [x6], #32
-    eor v25.16b, v25.16b, v25.16b
-    eor v24.16b, v24.16b, v24.16b
+    eor v0.16b, v0.16b, v0.16b
+    eor v1.16b, v1.16b, v1.16b
+    eor v2.16b, v2.16b, v2.16b
+    eor v3.16b, v3.16b, v3.16b
     cbz x3, .Lbm_arm_store
     mov x8, x1
     mov x9, x2
@@ -3036,37 +3038,26 @@ OHQC_OML_FUNC_START(ohqc_oml_polyvec_basemul_acc_arm64)
     add x9, x9, #512
     uzp1 v21.8h, v16.8h, v17.8h
     uzp2 v20.8h, v16.8h, v17.8h
-    mul v16.8h, v22.8h, v20.8h
-    sqdmulh v17.8h, v22.8h, v20.8h
-    mul v16.8h, v16.8h, v30.8h
+    mul v16.8h, v20.8h, v27.8h
+    sqdmulh v17.8h, v20.8h, v26.8h
     sqdmulh v16.8h, v16.8h, v31.8h
     shsub v18.8h, v17.8h, v16.8h
-    mul v16.8h, v18.8h, v27.8h
-    sqdmulh v17.8h, v18.8h, v26.8h
-    sqdmulh v16.8h, v16.8h, v31.8h
-    shsub v18.8h, v17.8h, v16.8h
-    add v25.8h, v25.8h, v18.8h
-    mul v16.8h, v23.8h, v21.8h
-    sqdmulh v17.8h, v23.8h, v21.8h
-    mul v16.8h, v16.8h, v30.8h
-    sqdmulh v16.8h, v16.8h, v31.8h
-    shsub v18.8h, v17.8h, v16.8h
-    add v25.8h, v25.8h, v18.8h
-    mul v16.8h, v23.8h, v20.8h
-    sqdmulh v17.8h, v23.8h, v20.8h
-    mul v16.8h, v16.8h, v30.8h
-    sqdmulh v16.8h, v16.8h, v31.8h
-    shsub v18.8h, v17.8h, v16.8h
-    add v24.8h, v24.8h, v18.8h
-    mul v16.8h, v22.8h, v21.8h
-    sqdmulh v17.8h, v22.8h, v21.8h
-    mul v16.8h, v16.8h, v30.8h
-    sqdmulh v16.8h, v16.8h, v31.8h
-    shsub v18.8h, v17.8h, v16.8h
-    add v24.8h, v24.8h, v18.8h
+    smlal v0.4s, v23.4h, v21.4h
+    smlal2 v1.4s, v23.8h, v21.8h
+    smlal v0.4s, v22.4h, v18.4h
+    smlal2 v1.4s, v22.8h, v18.8h
+    smlal v2.4s, v23.4h, v20.4h
+    smlal2 v3.4s, v23.8h, v20.8h
+    smlal v2.4s, v22.4h, v21.4h
+    smlal2 v3.4s, v22.8h, v21.8h
     subs x10, x10, #1
     b.ne .Lbm_arm_k
 .Lbm_arm_store:
+    uzp1 v16.8h, v0.8h, v1.8h
+    mul v16.8h, v16.8h, v30.8h
+    smlsl v0.4s, v16.4h, v31.4h
+    smlsl2 v1.4s, v16.8h, v31.8h
+    uzp2 v25.8h, v0.8h, v1.8h
     mul v16.8h, v25.8h, v28.8h
     sqdmulh v17.8h, v25.8h, v29.8h
     sqdmulh v16.8h, v16.8h, v31.8h
@@ -3074,6 +3065,11 @@ OHQC_OML_FUNC_START(ohqc_oml_polyvec_basemul_acc_arm64)
     sshr v16.8h, v25.8h, #15
     and v16.16b, v16.16b, v31.16b
     add v25.8h, v25.8h, v16.8h
+    uzp1 v16.8h, v2.8h, v3.8h
+    mul v16.8h, v16.8h, v30.8h
+    smlsl v2.4s, v16.4h, v31.4h
+    smlsl2 v3.4s, v16.8h, v31.8h
+    uzp2 v24.8h, v2.8h, v3.8h
     mul v16.8h, v24.8h, v28.8h
     sqdmulh v17.8h, v24.8h, v29.8h
     sqdmulh v16.8h, v16.8h, v31.8h
@@ -3088,6 +3084,10 @@ OHQC_OML_FUNC_START(ohqc_oml_polyvec_basemul_acc_arm64)
     add x2, x2, #32
     subs x7, x7, #1
     b.ne .Lbm_arm_blk
+    eor v0.16b, v0.16b, v0.16b
+    eor v1.16b, v1.16b, v1.16b
+    eor v2.16b, v2.16b, v2.16b
+    eor v3.16b, v3.16b, v3.16b
     eor v16.16b, v16.16b, v16.16b
     eor v17.16b, v17.16b, v17.16b
     eor v18.16b, v18.16b, v18.16b
@@ -4609,25 +4609,30 @@ OHQC_OML_FUNC_START(ohqc_oml_prf_cbd2_x2_arm64)
 OHQC_OML_FUNC_END(ohqc_oml_prf_cbd2_x2_arm64)
 
 OHQC_OML_FUNC_START(ohqc_oml_xor_bytes_arm64)
-    cmp x3, #32
+    cmp x3, #64
     b.lo .Lxor_arm_16
-.Lxor_arm_32:
-    ld1 { v0.16b, v1.16b }, [x1], #32
-    ld1 { v2.16b, v3.16b }, [x2], #32
-    eor v0.16b, v0.16b, v2.16b
-    eor v1.16b, v1.16b, v3.16b
-    st1 { v0.16b, v1.16b }, [x0], #32
-    sub x3, x3, #32
-    cmp x3, #32
-    b.hs .Lxor_arm_32
+.Lxor_arm_64:
+    ld1 { v0.16b, v1.16b, v2.16b, v3.16b }, [x1], #64
+    ld1 { v4.16b, v5.16b, v6.16b, v7.16b }, [x2], #64
+    eor v0.16b, v0.16b, v4.16b
+    eor v1.16b, v1.16b, v5.16b
+    eor v2.16b, v2.16b, v6.16b
+    eor v3.16b, v3.16b, v7.16b
+    st1 { v0.16b, v1.16b, v2.16b, v3.16b }, [x0], #64
+    sub x3, x3, #64
+    cmp x3, #64
+    b.hs .Lxor_arm_64
 .Lxor_arm_16:
     cmp x3, #16
     b.lo .Lxor_arm_tail
+.Lxor_arm_16_loop:
     ld1 { v0.16b }, [x1], #16
-    ld1 { v2.16b }, [x2], #16
-    eor v0.16b, v0.16b, v2.16b
+    ld1 { v4.16b }, [x2], #16
+    eor v0.16b, v0.16b, v4.16b
     st1 { v0.16b }, [x0], #16
     sub x3, x3, #16
+    cmp x3, #16
+    b.hs .Lxor_arm_16_loop
 .Lxor_arm_tail:
     cbz x3, .Lxor_arm_done
 .Lxor_arm_byte:
@@ -4642,6 +4647,10 @@ OHQC_OML_FUNC_START(ohqc_oml_xor_bytes_arm64)
     eor v1.16b, v1.16b, v1.16b
     eor v2.16b, v2.16b, v2.16b
     eor v3.16b, v3.16b, v3.16b
+    eor v4.16b, v4.16b, v4.16b
+    eor v5.16b, v5.16b, v5.16b
+    eor v6.16b, v6.16b, v6.16b
+    eor v7.16b, v7.16b, v7.16b
     mov x0, xzr
     mov x1, xzr
     mov x2, xzr

@@ -39,11 +39,11 @@ extern "C" {
  * 1. Version & Size Constants
  * ========================================================================= */
 
-#define OHQC_OML_VERSION                "0.1.1"
-#define OHQC_OML_VERSION_STRING         "0.1.1"
+#define OHQC_OML_VERSION                "0.1.2"
+#define OHQC_OML_VERSION_STRING         "0.1.2"
 #define OHQC_OML_VERSION_MAJOR          0
 #define OHQC_OML_VERSION_MINOR          1
-#define OHQC_OML_VERSION_PATCH          1
+#define OHQC_OML_VERSION_PATCH          2
 
 /* Common seed, digest, and shared-secret sizes (bytes) */
 #define OHQC_OML_SECRET_KEY_SEED_SIZE   96
@@ -136,7 +136,7 @@ typedef enum {
     OHQC_OML_TIER_ARM64  = 5
 } ohqc_oml_tier_t;
 
-/* Returns the library semantic version string ("0.1.1"). */
+/* Returns the library semantic version string ("0.1.2"). */
 OHQC_OML_API const char *ohqc_oml_version(void);
 
 /* Returns the name of the active dispatch tier ("avx512", "avx2", "pclmul",

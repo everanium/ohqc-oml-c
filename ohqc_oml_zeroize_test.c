@@ -479,6 +479,29 @@ static OHQC_OML_NOINLINE uintptr_t seed_or_read_stack_window(
                 : "cc", "memory");
             (void)vg_res;
         }
+#elif (defined(__GNUC__) || defined(__clang__)) && defined(__aarch64__)
+        {
+            /* Mark stack window defined under Valgrind Memcheck before reading. */
+            volatile uint64_t vg_args[6];
+            uint64_t vg_res = 0ULL;
+            vg_args[0] = 0x4d430002ULL; /* VG_USERREQ__MAKE_MEM_DEFINED */
+            vg_args[1] = (uint64_t)addr;
+            vg_args[2] = (uint64_t)sizeof(window);
+            vg_args[3] = 0ULL;
+            vg_args[4] = 0ULL;
+            vg_args[5] = 0ULL;
+            __asm__ __volatile__(
+                "mov x3, %1\n\t"
+                "mov x4, %2\n\t"
+                "ror x12, x12, #3  ; ror x12, x12, #13\n\t"
+                "ror x12, x12, #51 ; ror x12, x12, #61\n\t"
+                "orr x10, x10, x10\n\t"
+                "mov %0, x3"
+                : "=r"(vg_res)
+                : "r"((uint64_t)0ULL), "r"(&vg_args[0])
+                : "cc", "memory", "x3", "x4");
+            (void)vg_res;
+        }
 #endif
         for (i = 0U; i < OHQC_OML_STACK_WORDS; i++) {
             out[i] = window[i];

@@ -347,18 +347,13 @@ void ohqc_oml_zeroize(void *ptr, size_t len) {
 }
 
 static OHQC_OML_NOINLINE OHQC_OML_NO_STACK_PROTECTOR void ohqc_oml_wipe_selftest_stack(void) {
-    volatile uint64_t frame[2048];
-    size_t i;
+    uint64_t frame[5120];
 #if defined(__GNUC__) || defined(__clang__)
     const void *fp = __builtin_frame_address(0);
-#endif
-    for (i = 0U; i < 2048U; i++) {
-        frame[i] = 0ULL;
-    }
-#if defined(__GNUC__) || defined(__clang__)
+    memset(frame, 0, sizeof(frame));
     __asm__ __volatile__("" : : "r"(frame), "r"(fp) : "memory");
 #else
-    ohqc_oml_compiler_barrier();
+    ohqc_oml_secure_wipe(frame, sizeof(frame));
 #endif
 }
 

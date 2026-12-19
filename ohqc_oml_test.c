@@ -2023,11 +2023,11 @@ int main(int argc, char **argv) {
     }
 
     /* 1. Version & Tier Introspection Checks */
-    check_true("ohqc_oml_version == 0.1.1", strcmp(ohqc_oml_version(), "0.1.1") == 0);
-    check_true("OHQC_OML_VERSION == 0.1.1", strcmp(OHQC_OML_VERSION, "0.1.1") == 0);
+    check_true("ohqc_oml_version == 0.1.2", strcmp(ohqc_oml_version(), "0.1.2") == 0);
+    check_true("OHQC_OML_VERSION == 0.1.2", strcmp(OHQC_OML_VERSION, "0.1.2") == 0);
     check_true("OHQC_OML_VERSION_MAJOR == 0", OHQC_OML_VERSION_MAJOR == 0);
     check_true("OHQC_OML_VERSION_MINOR == 1", OHQC_OML_VERSION_MINOR == 1);
-    check_true("OHQC_OML_VERSION_PATCH == 1", OHQC_OML_VERSION_PATCH == 1);
+    check_true("OHQC_OML_VERSION_PATCH == 2", OHQC_OML_VERSION_PATCH == 2);
 
     num_avail = ohqc_oml_available_tiers(avail, 8U);
     check_true("ohqc_oml_available_tiers >= 1",

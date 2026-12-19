@@ -220,5 +220,5 @@ clean:
 	rm -f $(OML_LIB_OBJS) ohqc_oml_test.o ohqc_oml_zeroize_test.o \
 	      libohqc_oml.a libohqc_oml.so ohqc_oml_test ohqc_oml_zeroize_test \
 	      *.exe *.gcda *.gcno *.gcov coverage.info
-	@rm -f $(BASE_LIB_OBJS) build/san/* build/qemu/* build/mingw/* 2>/dev/null || true
+	@rm -f $(BASE_LIB_OBJS) build/base/*.gcda build/base/*.gcno build/san/* build/qemu/* build/mingw/* 2>/dev/null || true
 	@rmdir build/base build/san build/qemu build/mingw build 2>/dev/null || true

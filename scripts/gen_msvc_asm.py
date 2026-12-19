@@ -7,6 +7,8 @@ ARMASM64 (msvc/ohqc_oml_arm64.asm) assembly files directly from the C
 repository's GNU GAS (ohqc_oml_amd64.S and ohqc_oml_arm64.S) sources.
 """
 
+from __future__ import annotations
+
 from pathlib import Path
 import re
 import sys
