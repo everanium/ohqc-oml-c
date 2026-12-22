@@ -2023,11 +2023,11 @@ int main(int argc, char **argv) {
     }
 
     /* 1. Version & Tier Introspection Checks */
-    check_true("ohqc_oml_version == 0.1.2", strcmp(ohqc_oml_version(), "0.1.2") == 0);
-    check_true("OHQC_OML_VERSION == 0.1.2", strcmp(OHQC_OML_VERSION, "0.1.2") == 0);
+    check_true("ohqc_oml_version == 0.1.3", strcmp(ohqc_oml_version(), "0.1.3") == 0);
+    check_true("OHQC_OML_VERSION == 0.1.3", strcmp(OHQC_OML_VERSION, "0.1.3") == 0);
     check_true("OHQC_OML_VERSION_MAJOR == 0", OHQC_OML_VERSION_MAJOR == 0);
     check_true("OHQC_OML_VERSION_MINOR == 1", OHQC_OML_VERSION_MINOR == 1);
-    check_true("OHQC_OML_VERSION_PATCH == 2", OHQC_OML_VERSION_PATCH == 2);
+    check_true("OHQC_OML_VERSION_PATCH == 3", OHQC_OML_VERSION_PATCH == 3);
 
     num_avail = ohqc_oml_available_tiers(avail, 8U);
     check_true("ohqc_oml_available_tiers >= 1",
@@ -2059,6 +2059,8 @@ int main(int argc, char **argv) {
     (void)ohqc_oml_set_tier("arm64");
     check_true("ohqc_oml_set_tier(NULL)", ohqc_oml_set_tier(NULL) == -1);
     check_true("ohqc_oml_set_tier(whitespace)", ohqc_oml_set_tier("  \t\n ") == -1);
+    check_true("ohqc_oml_check_tier_supported(PUREC)",
+               ohqc_oml_check_tier_supported(OHQC_OML_TIER_PUREC));
 
 #if !defined(_WIN32)
     (void)setenv("OHQC_OML_FORCE_TIER", "purec", 1);

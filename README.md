@@ -18,7 +18,7 @@ Built on **[everanium/ohqc-c](https://github.com/everanium/ohqc-c)**. Companion 
 
 `libohqc_oml` implements three IND-CCA2 hybrid post-quantum KEM parameter sets (OHQC-OML-1, OHQC-OML-3, OHQC-OML-5) with zero external runtime dependencies beyond the sibling `ohqc-c` source tree and zero dynamic heap allocations:
 
-- **Primary Quasi-Cyclic Code-Based Backbone (OHQC-1, OHQC-3, OHQC-5)**: Prime-degree binary polynomial rings GF(2)[X]/(X^n - 1) (n in {17,669, 35,851, 57,637}, ord_n(2) = n - 1) paired with concatenated systematic Reed–Solomon and duplicated first-order Reed–Muller error correction (RS + Dup_m-RM(1,7)), `OrigamiAONT` all-or-nothing message pre-conditioning, constant-time division-free fixed-weight sampling, and dual blinded Fujisaki–Okamoto ciphertext accumulators.
+- **Primary Quasi-Cyclic Code-Based Backbone (OHQC-1, OHQC-3, OHQC-5)**: Prime-degree binary polynomial rings GF(2)[X]/(X^n - 1) (n in {17,669, 35,851, 57,637}, ord_n(2) = n - 1) paired with concatenated systematic Reed–Solomon and duplicated first-order Reed–Muller error correction (RS + Dup_m-RM(1,7)), `OrigamiAONT` all-or-nothing message pre-conditioning, constant-time division-free 192-bit fixed-point Robert Floyd fixed-weight sampling with hybrid Step 3 word scatter (9/10-stage `512`/`1024`-slot coalesced monotone Nassimi-Sahni butterfly routing on `purec`, including `pqclean/` and `supercop/`, and `arm64` NEON; 100% register-resident `ZMM`/`YMM`/`XMM` word accumulators on `x86-64` SIMD tiers), and dual blinded Fujisaki–Okamoto ciphertext accumulators.
 - **Secondary NIST FIPS 203 Module-Lattice Rung (ML-KEM-768, ML-KEM-1024)**: Exact FIPS 203 arithmetic over Z_3329[X]/(X^256 + 1) (ML-KEM-768 with rank k = 3 for OHQC-OML-1; ML-KEM-1024 with rank k = 4 for OHQC-OML-3 and OHQC-OML-5), featuring 100% constant-time `ByteDecode_12` modulus validation (< 3329), division-free matrix coordinate stepping and `Compress_d` (`divd = ((uint32_t)x << d) + 1664U; quot = (uint32_t)(((uint64_t)divd * 5039ULL) >> 24U); rem = divd - quot * 3329U; quot += (3328U - rem) >> 31U` with zero hardware division instructions), and implicit rejection J(z || c).
 - **Interlocked Encapsulation & Origami-512 Epistemic Ciphertext Cloaking**:
   - **Composite Key Digest**: `pk_digest = SHAKE256("OHQC-OML-v1-PK" || byte(paramID) || pk_1 || pk_2)[0..31]` binds every sub-derivation to the exact parameter set (paramID in {1, 3, 5}) and canonical (`pk_1`, `pk_2`) byte representation.
@@ -84,14 +84,14 @@ See **[API.md](API.md)** for the complete function-by-function C99 specification
 
 | Tier | Enum (`ohqc_oml_tier_t`) | Hardware Requirement | Accelerated ML-KEM & Interlock Kernels (+ Embedded OHQC Kernels) |
 | :--- | :---: | :--- | :--- |
-| **`avx512`** | `OHQC_OML_TIER_AVX512` (4) | x86-64 POPCNT + AVX-512F/BW/DQ/VL + VPCLMULQDQ + GFNI + OS ZMM | AVX-512 16-lane int16 NTT / InvNTT, `PolyVecBaseMulAcc` (k in {3, 4}), constant-time `PolyNormalize`, `Encode12` / `Decode12Check`, CBD_2, 4-way ZMM Keccak-f[1600] (`SampleNTTx4`), fused register-resident `PRF_CBD2x4`, VPTERNLOGQ single-lane Keccak-f[1600], ZMM `CloakXOR`, plus AVX-512 9-VPCLMULQDQ hierarchical Karatsuba / GFNI OHQC kernels |
-| **`avx2`** | `OHQC_OML_TIER_AVX2` (3) | x86-64 SSE4.1 + PCLMULQDQ + AVX + AVX2 + BMI1 + OS YMM | AVX2 16-lane int16 NTT / InvNTT, `PolyVecBaseMulAcc`, `PolyNormalize`, `Encode12` / `Decode12Check`, CBD_2, 4-way YMM Keccak-f[1600] (`SampleNTTx4`, `PRF_CBD2x4`) + BMI1 ANDNQ single-lane Keccak-f[1600], YMM `CloakXOR`, plus AVX2 OHQC kernels |
-| **`pclmul`** | `OHQC_OML_TIER_PCLMUL` (2) | x86-64 SSE4.1 + PCLMULQDQ | SSE4.1 8-lane int16 NTT / InvNTT, `PolyVecBaseMulAcc`, `PolyNormalize`, `Encode12` / `Decode12Check`, CBD_2, 2-way XMM Keccak-f[1600], XMM `CloakXOR`, 64-bit GPR Keccak-f[1600], plus SSE4.1 + PCLMULQDQ OHQC kernels |
-| **`arm64`** | `OHQC_OML_TIER_ARM64` (5) | ARM64 NEON + PMULL (FEAT_PMULL) | ARM64 NEON 8-lane int16 NTT / InvNTT, 32-bit `SMLAL`/`SMLAL2` deferred-Montgomery `PolyVecBaseMulAcc`, `PolyNormalize`, `Encode12` / `Decode12Check`, CBD_2, register-resident 2-way NEON Keccak-f[1600] (`v0..v24`), fused register-resident `PRF_CBD2x2`, 25-lane GPR EOR+BIC+ROR Keccak-f[1600], 64-byte NEON `CloakXOR`, plus NEON + PMULL OHQC kernels |
-| **`purec`** | `OHQC_OML_TIER_PUREC` (1) | All 32-bit & 64-bit Little/Big-Endian CPUs (x86_64, aarch64, riscv64, s390x BE, ppc64le, arm, i386, mips64 BE, mips BE, loongarch64) | Constant-time signed Montgomery/Barrett C99 ML-KEM kernels (standard FIPS 203 natural-order normal-domain `[256]int16` boundary invariant), division-free codecs, and portable OHQC kernels |
+| **`avx512`** | `OHQC_OML_TIER_AVX512` (4) | x86-64 POPCNT + AVX-512F/BW/DQ/VL + VPCLMULQDQ + GFNI + OS ZMM | AVX-512 16-lane int16 NTT / InvNTT, `PolyVecBaseMulAcc` (k in {3, 4}), constant-time `PolyNormalize`, `Encode12` / `Decode12Check`, CBD_2, 4-way ZMM Keccak-f[1600] (`SampleNTTx4`), fused register-resident `PRF_CBD2x4`, VPTERNLOGQ single-lane Keccak-f[1600], ZMM `CloakXOR`, plus AVX-512 9-VPCLMULQDQ hierarchical Karatsuba / GFNI / 16-word register-resident ZMM scatter OHQC kernels |
+| **`avx2`** | `OHQC_OML_TIER_AVX2` (3) | x86-64 SSE4.1 + PCLMULQDQ + AVX + AVX2 + BMI1 + OS YMM | AVX2 16-lane int16 NTT / InvNTT, `PolyVecBaseMulAcc`, `PolyNormalize`, `Encode12` / `Decode12Check`, CBD_2, 4-way YMM Keccak-f[1600] (`SampleNTTx4`, `PRF_CBD2x4`) + BMI1 ANDNQ single-lane Keccak-f[1600], YMM `CloakXOR`, plus AVX2 (8-word register-resident YMM scatter) OHQC kernels |
+| **`pclmul`** | `OHQC_OML_TIER_PCLMUL` (2) | x86-64 SSE4.1 + PCLMULQDQ | SSE4.1 8-lane int16 NTT / InvNTT, `PolyVecBaseMulAcc`, `PolyNormalize`, `Encode12` / `Decode12Check`, CBD_2, 2-way XMM Keccak-f[1600], XMM `CloakXOR`, 64-bit GPR Keccak-f[1600], plus SSE4.1 + PCLMULQDQ (4-word register-resident XMM scatter) OHQC kernels |
+| **`arm64`** | `OHQC_OML_TIER_ARM64` (5) | ARM64 NEON + PMULL (FEAT_PMULL) | ARM64 NEON 8-lane int16 NTT / InvNTT, 32-bit `SMLAL`/`SMLAL2` deferred-Montgomery `PolyVecBaseMulAcc`, `PolyNormalize`, `Encode12` / `Decode12Check`, CBD_2, register-resident 2-way NEON Keccak-f[1600] (`v0..v24`), fused register-resident `PRF_CBD2x2`, 25-lane GPR EOR+BIC+ROR Keccak-f[1600], 64-byte NEON `CloakXOR`, plus NEON + PMULL (9/10-stage coalesced monotone butterfly scatter) OHQC kernels |
+| **`purec`** | `OHQC_OML_TIER_PUREC` (1) | All 32-bit & 64-bit Little/Big-Endian CPUs (x86_64, aarch64, riscv64, s390x BE, ppc64le, arm, i386, mips64 BE, mips BE, loongarch64) | Constant-time signed Montgomery/Barrett C99 ML-KEM kernels (standard FIPS 203 natural-order normal-domain `[256]int16` boundary invariant), division-free codecs, and portable OHQC kernels (9/10-stage coalesced monotone butterfly scatter) |
 
 - **Cross-OS & Cross-Assembler Support**: GNU GAS / Clang Integrated Assembler (`ohqc_oml_amd64.S`, `ohqc_oml_arm64.S`) for Linux ELF, macOS Mach-O, BSD, and Windows MinGW-w64 COFF, plus pre-generated Microsoft Visual Studio MASM (`msvc/ohqc_oml_amd64.asm`) and ARMASM64 (`msvc/ohqc_oml_arm64.asm`) sources selected automatically by `CMakeLists.txt`.
-- **Zeroization & ELF Hardening**: Every assembly kernel executes with Intel CET `endbr64` (IBT|SHSTK) or ARM FEAT_BTI `bti c` landing pads, non-executable `.note.GNU-stack`, hidden internal symbol visibility (`libohqc_oml.so` exports strictly `ohqc_oml*` API symbols), and complete vector/GPR epilogue scrubbing before `ret`. Composite C routines scrub all secret buffers via DSE-resistant `ohqc_oml_secure_wipe`, scrub full-depth `NOINLINE` leaf and outer stack frames (`ohqc_oml_wipe_leaf_stack`, `ohqc_oml_wipe_stack`), and clobber volatile SIMD/GPR registers (`ohqc_oml_zeroize_test`).
+- **Zeroization & ELF Hardening**: All 31 x86-64 and 11 ARM64 ML-KEM/interlock assembly kernels (alongside the 30 x86-64 and 11 ARM64 embedded OHQC assembly kernels) execute with Intel CET `endbr64` (IBT|SHSTK) or ARM FEAT_BTI `bti c` landing pads, non-executable `.note.GNU-stack`, hidden internal symbol visibility (`libohqc_oml.so` exports strictly `ohqc_oml*` API symbols), and complete vector/GPR epilogue scrubbing before `ret`. Composite C routines scrub all secret buffers via DSE-resistant `ohqc_oml_secure_wipe`, scrub full-depth `NOINLINE` leaf and outer stack frames (`ohqc_oml_wipe_leaf_stack`, `ohqc_oml_wipe_stack`), and clobber volatile SIMD/GPR registers (`ohqc_oml_zeroize_test`).
 
 ---
 
@@ -99,57 +99,57 @@ See **[API.md](API.md)** for the complete function-by-function C99 specification
 
 ### 1. Intel Core i7-11700K (3.60 GHz, x86_64 Linux)
 
-Single-core latency in microseconds (µs/op, cycle counts at nominal 3.60 GHz via `python3 scripts/run_bench.py`, GCC 15.2 `-O3`, 0 heap allocations):
+Single-core latency in microseconds (µs/op, cycle counts at nominal 3.60 GHz via `python3 scripts/run_bench.py`, GCC 16.2 `-O3`, 0 heap allocations):
 
 | Operation | `purec` (µs) | `pclmul` (µs) | `avx2` (µs) | `avx512` (µs / cycles) | Speedup (`avx512` vs `purec`) |
 | :--- | ---: | ---: | ---: | ---: | :---: |
-| **OHQC-OML-1 KeyGen** | 430.5 | 130.5 | 66.5 | **42.5** (152,892 cyc) | 10.1x |
-| **OHQC-OML-1 EncapsPK (`ohqc_oml1_pk_t`)** | 838.2 | 271.4 | 168.7 | **121.9** (438,683 cyc) | 6.9x |
-| **OHQC-OML-1 Encaps (raw pk bytes)** | 950.2 | 334.9 | 209.2 | **149.3** (537,354 cyc) | 6.4x |
-| **OHQC-OML-1 Decaps (`ohqc_oml1_sk_t`)** | 1,413.9 | 476.0 | 317.2 | **241.3** (868,597 cyc) | 5.9x |
-| **OHQC-OML-1 DecapsSeed** | 1,920.9 | 633.5 | 403.8 | **296.7** (1,067,953 cyc) | 6.5x |
-| **OHQC-OML-3 KeyGen** | 1,033.1 | 242.6 | 126.1 | **79.5** (286,363 cyc) | 13.0x |
-| **OHQC-OML-3 EncapsPK (`ohqc_oml3_pk_t`)** | 2,041.2 | 506.2 | 343.3 | **236.7** (852,254 cyc) | 8.6x |
-| **OHQC-OML-3 Encaps (raw pk bytes)** | 2,240.7 | 632.2 | 401.0 | **281.6** (1,013,707 cyc) | 8.0x |
-| **OHQC-OML-3 Decaps (`ohqc_oml3_sk_t`)** | 3,345.0 | 917.6 | 615.2 | **473.1** (1,703,160 cyc) | 7.1x |
-| **OHQC-OML-3 DecapsSeed** | 4,431.8 | 1,196.7 | 777.5 | **574.3** (2,067,372 cyc) | 7.7x |
-| **OHQC-OML-5 KeyGen** | 2,043.9 | 398.5 | 218.0 | **137.3** (494,117 cyc) | 14.9x |
-| **OHQC-OML-5 EncapsPK (`ohqc_oml5_pk_t`)** | 4,126.0 | 839.5 | 564.1 | **400.5** (1,441,873 cyc) | 10.3x |
-| **OHQC-OML-5 Encaps (raw pk bytes)** | 4,367.6 | 1,010.0 | 662.9 | **463.0** (1,666,645 cyc) | 9.4x |
-| **OHQC-OML-5 Decaps (`ohqc_oml5_sk_t`)** | 6,725.4 | 1,509.1 | 1,042.9 | **792.2** (2,851,878 cyc) | 8.5x |
-| **OHQC-OML-5 DecapsSeed** | 8,857.7 | 1,965.8 | 1,314.3 | **978.7** (3,523,351 cyc) | 9.1x |
-| `MLKEM_NTT` (ns/op) | 2,570.3 ns | 138.4 ns | 72.0 ns | **55.1 ns** (198 cyc) | 46.6x |
-| `MLKEM_InvNTT` (ns/op) | 1,791.0 ns | 172.7 ns | 76.6 ns | **62.9 ns** (226 cyc) | 28.5x |
-| `MLKEM_BaseMulAcc` (k = 4, ns/op) | 2,176.8 ns | 251.2 ns | 123.1 ns | **82.3 ns** (296 cyc) | 26.4x |
-| `CloakXOR` (1568 B, ns/op) | 47.0 ns | 54.1 ns | 30.1 ns | **15.8 ns** (57 cyc) | 3.0x |
+| **OHQC-OML-1 KeyGen** | 410.0 | 131.1 | 68.9 | **44.9** (161,701 cyc) | 9.1x |
+| **OHQC-OML-1 EncapsPK (`ohqc_oml1_pk_t`)** | 799.6 | 273.9 | 173.4 | **126.2** (454,241 cyc) | 6.3x |
+| **OHQC-OML-1 Encaps (raw pk bytes)** | 913.5 | 352.0 | 213.8 | **154.3** (555,494 cyc) | 5.9x |
+| **OHQC-OML-1 Decaps (`ohqc_oml1_sk_t`)** | 1,374.1 | 480.0 | 317.9 | **242.7** (873,737 cyc) | 5.7x |
+| **OHQC-OML-1 DecapsSeed** | 1,816.9 | 638.5 | 407.6 | **302.1** (1,087,612 cyc) | 6.0x |
+| **OHQC-OML-3 KeyGen** | 968.5 | 246.6 | 131.3 | **83.9** (302,157 cyc) | 11.5x |
+| **OHQC-OML-3 EncapsPK (`ohqc_oml3_pk_t`)** | 1,917.4 | 515.2 | 341.5 | **245.1** (882,342 cyc) | 7.8x |
+| **OHQC-OML-3 Encaps (raw pk bytes)** | 2,128.5 | 639.8 | 407.8 | **290.7** (1,046,645 cyc) | 7.3x |
+| **OHQC-OML-3 Decaps (`ohqc_oml3_sk_t`)** | 3,227.5 | 918.4 | 624.3 | **477.7** (1,719,555 cyc) | 6.8x |
+| **OHQC-OML-3 DecapsSeed** | 4,226.7 | 1,202.3 | 801.2 | **587.4** (2,114,543 cyc) | 7.2x |
+| **OHQC-OML-5 KeyGen** | 1,997.3 | 406.4 | 240.8 | **146.7** (528,153 cyc) | 13.6x |
+| **OHQC-OML-5 EncapsPK (`ohqc_oml5_pk_t`)** | 3,987.6 | 850.9 | 578.6 | **415.3** (1,494,958 cyc) | 9.6x |
+| **OHQC-OML-5 Encaps (raw pk bytes)** | 4,253.4 | 1,027.5 | 670.4 | **478.6** (1,722,872 cyc) | 8.9x |
+| **OHQC-OML-5 Decaps (`ohqc_oml5_sk_t`)** | 6,642.0 | 1,551.6 | 1,056.9 | **807.5** (2,907,067 cyc) | 8.2x |
+| **OHQC-OML-5 DecapsSeed** | 8,766.0 | 1,977.5 | 1,340.0 | **988.5** (3,558,394 cyc) | 8.9x |
+| `MLKEM_NTT` (ns/op) | 2,541.5 ns | 137.2 ns | 71.7 ns | **56.0 ns** (202 cyc) | 45.4x |
+| `MLKEM_InvNTT` (ns/op) | 1,798.4 ns | 167.3 ns | 76.3 ns | **62.4 ns** (224 cyc) | 28.8x |
+| `MLKEM_BaseMulAcc` (k = 4, ns/op) | 2,210.2 ns | 246.5 ns | 122.3 ns | **81.2 ns** (292 cyc) | 27.2x |
+| `CloakXOR` (1568 B, ns/op) | 46.3 ns | 53.2 ns | 30.2 ns | **15.7 ns** (57 cyc) | 2.9x |
 
 ### 2. AWS Graviton4 Neoverse-V2 (c8g.4xlarge, aarch64 Linux)
 
-Single-core latency in microseconds (µs/op, cycle counts at 3.00 GHz via `./ohqc_oml_test --bench`):
+Single-core latency in microseconds (µs/op, cycle counts at 3.00 GHz via `./ohqc_oml_test --bench`, GCC 15.2 `-O3`):
 
 | Operation | `purec` (µs) | `arm64` NEON + PMULL (µs / cycles) | Speedup (`arm64` vs `purec`) |
 | :--- | ---: | ---: | :---: |
-| **OHQC-OML-1 KeyGen** | 391.9 | **116.8** (350,453 cyc) | 3.4x |
-| **OHQC-OML-1 EncapsPK (`ohqc_oml1_pk_t`)** | 764.2 | **239.6** (718,873 cyc) | 3.2x |
-| **OHQC-OML-1 Encaps (raw pk bytes)** | 878.2 | **305.5** (916,525 cyc) | 2.9x |
-| **OHQC-OML-1 Decaps (`ohqc_oml1_sk_t`)** | 1,310.2 | **446.7** (1,339,988 cyc) | 2.9x |
-| **OHQC-OML-1 DecapsSeed** | 1,739.1 | **591.9** (1,775,802 cyc) | 2.9x |
-| **OHQC-OML-3 KeyGen** | 912.5 | **233.9** (701,703 cyc) | 3.9x |
-| **OHQC-OML-3 EncapsPK (`ohqc_oml3_pk_t`)** | 1,816.7 | **479.2** (1,437,470 cyc) | 3.8x |
-| **OHQC-OML-3 Encaps (raw pk bytes)** | 2,014.7 | **607.3** (1,821,954 cyc) | 3.3x |
-| **OHQC-OML-3 Decaps (`ohqc_oml3_sk_t`)** | 3,012.1 | **895.0** (2,685,073 cyc) | 3.4x |
-| **OHQC-OML-3 DecapsSeed** | 3,983.6 | **1,173.1** (3,519,271 cyc) | 3.4x |
-| **OHQC-OML-5 KeyGen** | 1,772.2 | **412.5** (1,237,393 cyc) | 4.3x |
-| **OHQC-OML-5 EncapsPK (`ohqc_oml5_pk_t`)** | 3,551.9 | **888.0** (2,664,107 cyc) | 4.0x |
-| **OHQC-OML-5 Encaps (raw pk bytes)** | 3,841.0 | **1,003.6** (3,010,859 cyc) | 3.8x |
-| **OHQC-OML-5 Decaps (`ohqc_oml5_sk_t`)** | 5,886.1 | **1,568.1** (4,704,249 cyc) | 3.8x |
-| **OHQC-OML-5 DecapsSeed** | 7,739.7 | **2,057.5** (6,172,601 cyc) | 3.8x |
-| `MLKEM_NTT` (ns/op) | 1,718.7 ns | **150.3 ns** (451 cyc) | 11.4x |
-| `MLKEM_InvNTT` (ns/op) | 1,057.7 ns | **182.6 ns** (548 cyc) | 5.8x |
-| `MLKEM_BaseMulAcc` (k = 4, ns/op) | 1,843.0 ns | **275.4 ns** (826 cyc) | 6.7x |
-| `CloakXOR` (1568 B, ns/op) | 94.6 ns | **30.9 ns** (93 cyc) | 3.1x |
+| **OHQC-OML-1 KeyGen** | 383.1 | **115.7** (347,094 cyc) | 3.3x |
+| **OHQC-OML-1 EncapsPK (`ohqc_oml1_pk_t`)** | 747.7 | **237.2** (711,480 cyc) | 3.2x |
+| **OHQC-OML-1 Encaps (raw pk bytes)** | 861.5 | **305.2** (915,661 cyc) | 2.8x |
+| **OHQC-OML-1 Decaps (`ohqc_oml1_sk_t`)** | 1,292.4 | **447.6** (1,342,663 cyc) | 2.9x |
+| **OHQC-OML-1 DecapsSeed** | 1,713.8 | **586.0** (1,758,028 cyc) | 2.9x |
+| **OHQC-OML-3 KeyGen** | 871.7 | **224.1** (672,425 cyc) | 3.9x |
+| **OHQC-OML-3 EncapsPK (`ohqc_oml3_pk_t`)** | 1,749.2 | **464.5** (1,393,628 cyc) | 3.8x |
+| **OHQC-OML-3 Encaps (raw pk bytes)** | 1,951.0 | **589.0** (1,767,070 cyc) | 3.3x |
+| **OHQC-OML-3 Decaps (`ohqc_oml3_sk_t`)** | 2,938.7 | **886.1** (2,658,404 cyc) | 3.3x |
+| **OHQC-OML-3 DecapsSeed** | 3,878.2 | **1,155.7** (3,467,144 cyc) | 3.4x |
+| **OHQC-OML-5 KeyGen** | 1,667.9 | **380.0** (1,139,916 cyc) | 4.4x |
+| **OHQC-OML-5 EncapsPK (`ohqc_oml5_pk_t`)** | 3,380.8 | **830.6** (2,491,654 cyc) | 4.1x |
+| **OHQC-OML-5 Encaps (raw pk bytes)** | 3,665.7 | **960.7** (2,881,967 cyc) | 3.8x |
+| **OHQC-OML-5 Decaps (`ohqc_oml5_sk_t`)** | 5,709.0 | **1,528.4** (4,585,224 cyc) | 3.7x |
+| **OHQC-OML-5 DecapsSeed** | 7,466.3 | **1,962.4** (5,887,206 cyc) | 3.8x |
+| `MLKEM_NTT` (ns/op) | 1,717.7 ns | **150.5 ns** (452 cyc) | 11.4x |
+| `MLKEM_InvNTT` (ns/op) | 1,058.0 ns | **182.6 ns** (548 cyc) | 5.8x |
+| `MLKEM_BaseMulAcc` (k = 4, ns/op) | 1,842.4 ns | **275.4 ns** (826 cyc) | 6.7x |
+| `CloakXOR` (1568 B, ns/op) | 93.4 ns | **29.5 ns** (89 cyc) | 3.2x |
 
-Adding the interlocked ML-KEM rung, Origami-512 ciphertext cloaking, and transcript-bound Origami-512 combiner (`OrigamiDerive`) adds ~5–10 µs (KeyGen) and ~16–59 µs (Decaps) on `avx512` over standalone `libohqc` for full dual-assumption code-based + module-lattice IND-CCA2 security.
+Adding the interlocked ML-KEM rung, Origami-512 ciphertext cloaking, and transcript-bound Origami-512 combiner (`OrigamiDerive`) adds ~6–9 µs (KeyGen) and ~24–51 µs (Decaps) on `avx512` over standalone `libohqc` for full dual-assumption code-based + module-lattice IND-CCA2 security.
 
 ---
 

@@ -65,9 +65,8 @@ int ohqc_oml_randombytes(uint8_t *buf, size_t len) {
 static OHQC_OML_NOINLINE OHQC_OML_NO_STACK_PROTECTOR void ohqc_oml_wipe_stack(void) {
     uint64_t frame[5120];
 #if defined(__GNUC__) || defined(__clang__)
-    const void *fp = __builtin_frame_address(0);
     memset(frame, 0, sizeof(frame));
-    __asm__ __volatile__("" : : "r"(frame), "r"(fp) : "memory");
+    __asm__ __volatile__("" : : "r"(frame), "r"(__builtin_frame_address(0)) : "memory");
 #else
     ohqc_oml_secure_wipe(frame, sizeof(frame));
 #endif
@@ -76,9 +75,18 @@ static OHQC_OML_NOINLINE OHQC_OML_NO_STACK_PROTECTOR void ohqc_oml_wipe_stack(vo
 static OHQC_OML_NOINLINE OHQC_OML_NO_STACK_PROTECTOR void ohqc_oml_wipe_leaf_stack(void) {
     uint64_t frame[1152];
 #if defined(__GNUC__) || defined(__clang__)
-    const void *fp = __builtin_frame_address(0);
     memset(frame, 0, sizeof(frame));
-    __asm__ __volatile__("" : : "r"(frame), "r"(fp) : "memory");
+    __asm__ __volatile__("" : : "r"(frame), "r"(__builtin_frame_address(0)) : "memory");
+#else
+    ohqc_oml_secure_wipe(frame, sizeof(frame));
+#endif
+}
+
+OHQC_OML_NOINLINE OHQC_OML_NO_STACK_PROTECTOR void ohqc_oml_wipe_spill_stack(void) {
+    uint64_t frame[384];
+#if defined(__GNUC__) || defined(__clang__)
+    memset(frame, 0, sizeof(frame));
+    __asm__ __volatile__("" : : "r"(frame), "r"(__builtin_frame_address(0)) : "memory");
 #else
     ohqc_oml_secure_wipe(frame, sizeof(frame));
 #endif
@@ -100,6 +108,7 @@ void ohqc_oml_keccak_f1600_purec(uint64_t state[25]) {
         25U, 43U, 62U, 18U, 39U, 61U, 20U, 44U
     };
 
+    static const uint8_t mod5[10] = {0U, 1U, 2U, 3U, 4U, 0U, 1U, 2U, 3U, 4U};
     uint64_t bc[5];
     uint64_t t;
     size_t rnd, i, j;
@@ -109,7 +118,7 @@ void ohqc_oml_keccak_f1600_purec(uint64_t state[25]) {
             bc[i] = state[i] ^ state[i + 5U] ^ state[i + 10U] ^ state[i + 15U] ^ state[i + 20U];
         }
         for (i = 0U; i < 5U; i++) {
-            t = bc[(i + 4U) % 5U] ^ ohqc_oml_rotl64(bc[(i + 1U) % 5U], 1U);
+            t = bc[mod5[i + 4U]] ^ ohqc_oml_rotl64(bc[mod5[i + 1U]], 1U);
             for (j = 0U; j < 25U; j += 5U) {
                 state[j + i] ^= t;
             }
@@ -128,7 +137,7 @@ void ohqc_oml_keccak_f1600_purec(uint64_t state[25]) {
                 bc[i] = state[j + i];
             }
             for (i = 0U; i < 5U; i++) {
-                state[j + i] ^= (~bc[(i + 1U) % 5U]) & bc[(i + 2U) % 5U];
+                state[j + i] ^= (~bc[mod5[i + 1U]]) & bc[mod5[i + 2U]];
             }
         }
 
@@ -137,6 +146,9 @@ void ohqc_oml_keccak_f1600_purec(uint64_t state[25]) {
 
     ohqc_oml_secure_wipe(bc, sizeof(bc));
     t = 0ULL;
+#if defined(__GNUC__) || defined(__clang__)
+    __asm__ __volatile__("" : "+r"(t));
+#endif
     (void)t;
 }
 
@@ -455,7 +467,7 @@ void ohqc_oml_sample_ntt_x4_purec(
     }
 }
 
-void ohqc_oml_prf_cbd2_x4_purec(
+static OHQC_OML_NOINLINE void prf_cbd2_x4_purec_impl(
     int16_t out[4][256], const uint8_t sigma[32], const uint8_t nonces[4]) {
     uint8_t in[33];
     uint8_t buf[128];
@@ -470,6 +482,13 @@ void ohqc_oml_prf_cbd2_x4_purec(
 
     ohqc_oml_secure_wipe(in, sizeof(in));
     ohqc_oml_secure_wipe(buf, sizeof(buf));
+}
+
+void ohqc_oml_prf_cbd2_x4_purec(
+    int16_t out[4][256], const uint8_t sigma[32], const uint8_t nonces[4]) {
+    prf_cbd2_x4_purec_impl(out, sigma, nonces);
+    ohqc_oml_wipe_spill_stack();
+    ohqc_oml_clobber_scratch_regs();
 }
 
 void ohqc_oml_xor_bytes_purec(

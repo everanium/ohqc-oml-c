@@ -474,10 +474,16 @@ static inline void ohqc_oml_clobber_scratch_regs(void) {
         "mov x15, xzr\n\t"
         "mov x16, xzr\n\t"
         "mov x17, xzr"
+#if !defined(__APPLE__) && !defined(_WIN32) && !defined(__ANDROID__) && !defined(__Fuchsia__)
+        "\n\tmov x18, xzr"
+#endif
         :
         :
         : "x0", "x1", "x2", "x3", "x4", "x5", "x6", "x7", "x8",
           "x9", "x10", "x11", "x12", "x13", "x14", "x15", "x16", "x17",
+#if !defined(__APPLE__) && !defined(_WIN32) && !defined(__ANDROID__) && !defined(__Fuchsia__)
+          "x18",
+#endif
           "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7",
           "v16", "v17", "v18", "v19", "v20", "v21", "v22", "v23",
           "v24", "v25", "v26", "v27", "v28", "v29", "v30", "v31",
@@ -572,6 +578,7 @@ OHQC_OML_INTERNAL void ohqc_oml_shake256(uint8_t *out, size_t out_len, const uin
  *   Postcondition: output coefficients are canonical in [0, 3328].
  * ========================================================================= */
 
+OHQC_OML_INTERNAL void ohqc_oml_wipe_spill_stack(void);
 OHQC_OML_INTERNAL void ohqc_oml_ntt_purec(int16_t p[256]);
 OHQC_OML_INTERNAL void ohqc_oml_invntt_purec(int16_t p[256]);
 OHQC_OML_INTERNAL void ohqc_oml_polyvec_basemul_acc_purec(

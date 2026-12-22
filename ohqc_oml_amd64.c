@@ -373,6 +373,66 @@ void ohqc_oml_sample_ntt_x4_dispatch(
     ohqc_oml_sample_ntt_x4_purec(out, rho, coords);
 }
 
+static OHQC_OML_NOINLINE void prf_cbd2_x4_avx2_impl(
+    int16_t out[4][256], const uint8_t sigma[32], const uint8_t nonces[4]) {
+    OHQC_OML_ALIGN64 uint64_t state4[100];
+    OHQC_OML_ALIGN64 uint8_t lane_buf[128];
+    size_t lane, w;
+
+    memset(&state4[20], 0, 80U * sizeof(uint64_t));
+    for (lane = 0U; lane < 4U; lane++) {
+        state4[lane] = ohqc_oml_load_le64(&sigma[0]);
+        state4[4U + lane] = ohqc_oml_load_le64(&sigma[8]);
+        state4[8U + lane] = ohqc_oml_load_le64(&sigma[16]);
+        state4[12U + lane] = ohqc_oml_load_le64(&sigma[24]);
+        state4[16U + lane] = (uint64_t)nonces[lane] | (0x1FULL << 8U);
+        state4[64U + lane] = 0x8000000000000000ULL;
+    }
+
+    ohqc_oml_keccak_f1600_x4_avx2(state4);
+    OHQC_OML_MSAN_UNPOISON(state4, sizeof(state4));
+    for (lane = 0U; lane < 4U; lane++) {
+        for (w = 0U; w < 16U; w++) {
+            ohqc_oml_store_le64(&lane_buf[8U * w], state4[w * 4U + lane]);
+        }
+        ohqc_oml_cbd2_avx2(out[lane], lane_buf);
+        OHQC_OML_MSAN_UNPOISON(out[lane], 512U);
+    }
+    ohqc_oml_secure_wipe(lane_buf, sizeof(lane_buf));
+    ohqc_oml_secure_wipe(state4, sizeof(state4));
+}
+
+static OHQC_OML_NOINLINE void prf_cbd2_x4_pclmul_impl(
+    int16_t out[4][256], const uint8_t sigma[32], const uint8_t nonces[4]) {
+    OHQC_OML_ALIGN64 uint64_t state2[50];
+    OHQC_OML_ALIGN64 uint8_t lane_buf[128];
+    size_t pair, lane, w;
+
+    for (pair = 0U; pair < 2U; pair++) {
+        size_t base = 2U * pair;
+        memset(&state2[10], 0, 40U * sizeof(uint64_t));
+        for (lane = 0U; lane < 2U; lane++) {
+            state2[lane] = ohqc_oml_load_le64(&sigma[0]);
+            state2[2U + lane] = ohqc_oml_load_le64(&sigma[8]);
+            state2[4U + lane] = ohqc_oml_load_le64(&sigma[16]);
+            state2[6U + lane] = ohqc_oml_load_le64(&sigma[24]);
+            state2[8U + lane] = (uint64_t)nonces[base + lane] | (0x1FULL << 8U);
+            state2[32U + lane] = 0x8000000000000000ULL;
+        }
+        ohqc_oml_keccak_f1600_x2_sse41(state2);
+        OHQC_OML_MSAN_UNPOISON(state2, sizeof(state2));
+        for (lane = 0U; lane < 2U; lane++) {
+            for (w = 0U; w < 16U; w++) {
+                ohqc_oml_store_le64(&lane_buf[8U * w], state2[w * 2U + lane]);
+            }
+            ohqc_oml_cbd2_sse41(out[base + lane], lane_buf);
+            OHQC_OML_MSAN_UNPOISON(out[base + lane], 512U);
+        }
+    }
+    ohqc_oml_secure_wipe(lane_buf, sizeof(lane_buf));
+    ohqc_oml_secure_wipe(state2, sizeof(state2));
+}
+
 void ohqc_oml_prf_cbd2_x4_dispatch(
     int16_t out[4][256], const uint8_t sigma[32], const uint8_t nonces[4]) {
     ohqc_oml_tier_t tier = ohqc_oml_active_tier();
@@ -383,63 +443,15 @@ void ohqc_oml_prf_cbd2_x4_dispatch(
     }
 
     if (tier == OHQC_OML_TIER_AVX2) {
-        OHQC_OML_ALIGN64 uint64_t state4[100];
-        OHQC_OML_ALIGN64 uint8_t lane_buf[128];
-        size_t lane, w;
-
-        memset(&state4[20], 0, 80U * sizeof(uint64_t));
-        for (lane = 0U; lane < 4U; lane++) {
-            state4[lane] = ohqc_oml_load_le64(&sigma[0]);
-            state4[4U + lane] = ohqc_oml_load_le64(&sigma[8]);
-            state4[8U + lane] = ohqc_oml_load_le64(&sigma[16]);
-            state4[12U + lane] = ohqc_oml_load_le64(&sigma[24]);
-            state4[16U + lane] = (uint64_t)nonces[lane] | (0x1FULL << 8U);
-            state4[64U + lane] = 0x8000000000000000ULL;
-        }
-
-        ohqc_oml_keccak_f1600_x4_avx2(state4);
-        OHQC_OML_MSAN_UNPOISON(state4, sizeof(state4));
-        for (lane = 0U; lane < 4U; lane++) {
-            for (w = 0U; w < 16U; w++) {
-                ohqc_oml_store_le64(&lane_buf[8U * w], state4[w * 4U + lane]);
-            }
-            ohqc_oml_cbd2_avx2(out[lane], lane_buf);
-            OHQC_OML_MSAN_UNPOISON(out[lane], 512U);
-        }
-        ohqc_oml_secure_wipe(lane_buf, sizeof(lane_buf));
-        ohqc_oml_secure_wipe(state4, sizeof(state4));
+        prf_cbd2_x4_avx2_impl(out, sigma, nonces);
+        ohqc_oml_wipe_spill_stack();
         ohqc_oml_clobber_scratch_regs();
         return;
     }
 
     if (tier == OHQC_OML_TIER_PCLMUL) {
-        OHQC_OML_ALIGN64 uint64_t state2[50];
-        OHQC_OML_ALIGN64 uint8_t lane_buf[128];
-        size_t pair, lane, w;
-
-        for (pair = 0U; pair < 2U; pair++) {
-            size_t base = 2U * pair;
-            memset(&state2[10], 0, 40U * sizeof(uint64_t));
-            for (lane = 0U; lane < 2U; lane++) {
-                state2[lane] = ohqc_oml_load_le64(&sigma[0]);
-                state2[2U + lane] = ohqc_oml_load_le64(&sigma[8]);
-                state2[4U + lane] = ohqc_oml_load_le64(&sigma[16]);
-                state2[6U + lane] = ohqc_oml_load_le64(&sigma[24]);
-                state2[8U + lane] = (uint64_t)nonces[base + lane] | (0x1FULL << 8U);
-                state2[32U + lane] = 0x8000000000000000ULL;
-            }
-            ohqc_oml_keccak_f1600_x2_sse41(state2);
-            OHQC_OML_MSAN_UNPOISON(state2, sizeof(state2));
-            for (lane = 0U; lane < 2U; lane++) {
-                for (w = 0U; w < 16U; w++) {
-                    ohqc_oml_store_le64(&lane_buf[8U * w], state2[w * 2U + lane]);
-                }
-                ohqc_oml_cbd2_sse41(out[base + lane], lane_buf);
-                OHQC_OML_MSAN_UNPOISON(out[base + lane], 512U);
-            }
-        }
-        ohqc_oml_secure_wipe(lane_buf, sizeof(lane_buf));
-        ohqc_oml_secure_wipe(state2, sizeof(state2));
+        prf_cbd2_x4_pclmul_impl(out, sigma, nonces);
+        ohqc_oml_wipe_spill_stack();
         ohqc_oml_clobber_scratch_regs();
         return;
     }
