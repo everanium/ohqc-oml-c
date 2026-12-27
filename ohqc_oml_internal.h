@@ -55,10 +55,12 @@
 #endif
 #define OHQC_OML_ALIGN64 __declspec(align(64))
 #define OHQC_OML_NOINLINE __declspec(noinline)
+#define OHQC_OML_ALWAYS_INLINE __forceinline
 #define OHQC_OML_NO_STACK_PROTECTOR __declspec(safebuffers)
 #define OHQC_OML_INTERNAL
 #elif defined(__clang__)
 #define OHQC_OML_ALIGN64 __attribute__((aligned(64)))
+#define OHQC_OML_ALWAYS_INLINE inline __attribute__((always_inline))
 #if __has_attribute(noipa)
 #define OHQC_OML_NOINLINE __attribute__((noinline, noipa))
 #else
@@ -76,6 +78,7 @@
 #endif
 #elif defined(__GNUC__)
 #define OHQC_OML_ALIGN64 __attribute__((aligned(64)))
+#define OHQC_OML_ALWAYS_INLINE inline __attribute__((always_inline))
 #if __has_attribute(noipa) || (__GNUC__ >= 8)
 #define OHQC_OML_NOINLINE __attribute__((noinline, noipa))
 #else
@@ -96,6 +99,7 @@
 #else
 #define OHQC_OML_ALIGN64
 #define OHQC_OML_NOINLINE
+#define OHQC_OML_ALWAYS_INLINE inline
 #define OHQC_OML_NO_STACK_PROTECTOR
 #define OHQC_OML_INTERNAL
 #endif
@@ -567,18 +571,23 @@ OHQC_OML_INTERNAL void ohqc_oml_shake256(uint8_t *out, size_t out_len, const uin
  * FIPS 203 natural coefficient order 0..255 and normal domain (no R factor).
  *
  * Coefficient bounds contract across all tiers (purec, pclmul, avx2, avx512, arm64):
- * - ohqc_oml_{ntt,invntt,polyvec_basemul_acc,encode12}_{purec,dispatch}:
+ * - ohqc_oml_ntt / invntt / polyvec_basemul_acc / encode12 (*_purec and *_dispatch):
  *   Precondition: input coefficients lie in [0, 3328] (hardware SIMD kernels
  *   remain overflow-free for |p[i]| <= 4096).
  *   Postcondition: output coefficients of ntt, invntt, polyvec_basemul_acc,
  *   cbd2, decode12_check, sample_ntt_x4, and prf_cbd2_x4 are canonical in [0, 3328].
- * - ohqc_oml_poly_normalize_{purec,dispatch}:
+ * - ohqc_oml_poly_normalize (*_purec and *_dispatch):
  *   Precondition: input coefficients lie in [-3328, 6657] (covering single
  *   additions or subtractions of canonical [0, 3328] polynomials).
  *   Postcondition: output coefficients are canonical in [0, 3328].
  * ========================================================================= */
 
-OHQC_OML_INTERNAL void ohqc_oml_wipe_spill_stack(void);
+OHQC_OML_INTERNAL void ohqc_oml_wipe_spill_stack_noinline(void);
+static OHQC_OML_ALWAYS_INLINE void ohqc_oml_wipe_spill_stack(void) {
+    ohqc_oml_clobber_scratch_regs();
+    ohqc_oml_wipe_spill_stack_noinline();
+    ohqc_oml_compiler_barrier();
+}
 OHQC_OML_INTERNAL void ohqc_oml_ntt_purec(int16_t p[256]);
 OHQC_OML_INTERNAL void ohqc_oml_invntt_purec(int16_t p[256]);
 OHQC_OML_INTERNAL void ohqc_oml_polyvec_basemul_acc_purec(
@@ -596,7 +605,7 @@ OHQC_OML_INTERNAL void ohqc_oml_xor_bytes_purec(
     uint8_t *dst, const uint8_t *a, const uint8_t *b, size_t len);
 
 /* =========================================================================
- * Architecture Dispatch Entrypoints (ohqc_oml_{amd64,arm64,other}.c)
+ * Architecture Dispatch Entrypoints (ohqc_oml_amd64.c, ohqc_oml_arm64.c, ohqc_oml_other.c)
  * ========================================================================= */
 
 OHQC_OML_INTERNAL void ohqc_oml_ntt_dispatch(int16_t p[256]);

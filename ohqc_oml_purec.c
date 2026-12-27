@@ -62,31 +62,67 @@ int ohqc_oml_randombytes(uint8_t *buf, size_t len) {
     return ohqc_randombytes(buf, len);
 }
 
-static OHQC_OML_NOINLINE OHQC_OML_NO_STACK_PROTECTOR void ohqc_oml_wipe_stack(void) {
+static OHQC_OML_ALWAYS_INLINE void oml_copy_bytes_ct(uint8_t *dst, const uint8_t *src, size_t len) {
+    uint32_t v = 0U;
+    size_t i;
+    for (i = 0U; i < len; i++) {
+        v = (uint32_t)src[i];
+#if defined(__GNUC__) || defined(__clang__)
+        __asm__ __volatile__("" : "+r"(v));
+#endif
+        dst[i] = (uint8_t)v;
+    }
+    v = 0U;
+#if defined(__GNUC__) || defined(__clang__)
+    __asm__ __volatile__("" : "+r"(v));
+#else
+    {
+        volatile uint32_t csink = v;
+        (void)csink;
+    }
+#endif
+}
+
+static OHQC_OML_NOINLINE OHQC_OML_NO_STACK_PROTECTOR void ohqc_oml_wipe_stack_noinline(void) {
     uint64_t frame[5120];
 #if defined(__GNUC__) || defined(__clang__)
+    const void *fp = __builtin_frame_address(0);
     memset(frame, 0, sizeof(frame));
-    __asm__ __volatile__("" : : "r"(frame), "r"(__builtin_frame_address(0)) : "memory");
+    __asm__ __volatile__("" : : "r"(frame), "r"(fp) : "memory");
 #else
     ohqc_oml_secure_wipe(frame, sizeof(frame));
 #endif
 }
 
-static OHQC_OML_NOINLINE OHQC_OML_NO_STACK_PROTECTOR void ohqc_oml_wipe_leaf_stack(void) {
+static OHQC_OML_ALWAYS_INLINE void ohqc_oml_wipe_stack(void) {
+    ohqc_oml_clobber_scratch_regs();
+    ohqc_oml_wipe_stack_noinline();
+    ohqc_oml_compiler_barrier();
+}
+
+static OHQC_OML_NOINLINE OHQC_OML_NO_STACK_PROTECTOR void ohqc_oml_wipe_leaf_stack_noinline(void) {
     uint64_t frame[1152];
 #if defined(__GNUC__) || defined(__clang__)
+    const void *fp = __builtin_frame_address(0);
     memset(frame, 0, sizeof(frame));
-    __asm__ __volatile__("" : : "r"(frame), "r"(__builtin_frame_address(0)) : "memory");
+    __asm__ __volatile__("" : : "r"(frame), "r"(fp) : "memory");
 #else
     ohqc_oml_secure_wipe(frame, sizeof(frame));
 #endif
 }
 
-OHQC_OML_NOINLINE OHQC_OML_NO_STACK_PROTECTOR void ohqc_oml_wipe_spill_stack(void) {
-    uint64_t frame[384];
+static OHQC_OML_ALWAYS_INLINE void ohqc_oml_wipe_leaf_stack(void) {
+    ohqc_oml_clobber_scratch_regs();
+    ohqc_oml_wipe_leaf_stack_noinline();
+    ohqc_oml_compiler_barrier();
+}
+
+OHQC_OML_NOINLINE OHQC_OML_NO_STACK_PROTECTOR void ohqc_oml_wipe_spill_stack_noinline(void) {
+    uint64_t frame[1024];
 #if defined(__GNUC__) || defined(__clang__)
+    const void *fp = __builtin_frame_address(0);
     memset(frame, 0, sizeof(frame));
-    __asm__ __volatile__("" : : "r"(frame), "r"(__builtin_frame_address(0)) : "memory");
+    __asm__ __volatile__("" : : "r"(frame), "r"(fp) : "memory");
 #else
     ohqc_oml_secure_wipe(frame, sizeof(frame));
 #endif
@@ -894,7 +930,7 @@ static OHQC_OML_NOINLINE void mlkem_kpke_encrypt(
         ohqc_oml_ntt_dispatch(y_hat[i]);
     }
 
-    /* u[i] = InvNTT(sum_{j=0}^{k-1} MultiplyNTTs(A_hat[j][i], y_hat[j])) + e1[i]
+    /* u[i] = InvNTT(sum_(j=0..k-1) MultiplyNTTs(A_hat[j][i], y_hat[j])) + e1[i]
      * Because a_hat_t[i][j] == A_hat[j][i], row i of a_hat_t is already contiguous. */
     for (i = 0U; i < k; i++) {
         ohqc_oml_polyvec_basemul_acc_dispatch(
@@ -914,7 +950,7 @@ static OHQC_OML_NOINLINE void mlkem_kpke_encrypt(
         }
     }
 
-    /* v = InvNTT(sum_{i=0}^{k-1} MultiplyNTTs(t_hat[i], y_hat[i])) + e2 + Decompress_1(m) */
+    /* v = InvNTT(sum_(i=0..k-1) MultiplyNTTs(t_hat[i], y_hat[i])) + e2 + Decompress_1(m) */
     ohqc_oml_polyvec_basemul_acc_dispatch(
         poly, t_hat, (const int16_t (*)[256])y_hat, k);
     ohqc_oml_invntt_dispatch(poly);
@@ -959,7 +995,7 @@ static OHQC_OML_NOINLINE void mlkem_encaps_preparsed(
     memcpy(g_in + 32U, ek_hash, 32U);
     ohqc_oml_sha3_512(kr, g_in, sizeof(g_in));
 
-    memcpy(ss_out, kr, 32U);
+    oml_copy_bytes_ct(ss_out, kr, 32U);
     mlkem_kpke_encrypt(ct_out, t_hat, a_hat_t, m, kr + 32U, k);
 
     ohqc_oml_secure_wipe(g_in, sizeof(g_in));
@@ -1400,7 +1436,7 @@ static inline const void *oml_opaque_const(const void *p) {
             out_sk->pk.ek_hash, \
             seed_copy + 32U, \
             OHQC_OML##LVL##_MLKEM_K); \
-        memcpy(out_sk->z, seed_copy + 64U, 32U); \
+        oml_copy_bytes_ct(out_sk->z, seed_copy + 64U, 32U); \
         oml_hash_pk_digest( \
             out_sk->pk.pk_digest, \
             (uint8_t)OHQC_OML##LVL##_PARAM_ID, \
@@ -1426,7 +1462,7 @@ static inline const void *oml_opaque_const(const void *p) {
             NULL, NULL, NULL, NULL, \
             seed_copy + 32U, \
             OHQC_OML##LVL##_MLKEM_K); \
-        memcpy(dk_seed, seed_copy, sizeof(seed_copy)); \
+        oml_copy_bytes_ct(dk_seed, seed_copy, sizeof(seed_copy)); \
         ohqc_oml_secure_wipe(seed_copy, sizeof(seed_copy)); \
         ohqc_oml_secure_wipe(dk1_tmp, sizeof(dk1_tmp)); \
         return 0; \

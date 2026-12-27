@@ -114,13 +114,18 @@ ARM64_RETVAL_KERNELS = {
 
 LEGACY_SSE_MNEMONICS = {
     "movdqa", "movdqu", "movd", "movq_xmm", "pxor", "pand", "pandn", "por",
-    "pshufb", "pshufd", "pclmulqdq", "paddb", "paddw", "paddd", "paddq",
+    "pshufb", "pshufd", "pshuflw", "pclmulqdq", "paddb", "paddw", "paddd", "paddq",
     "psubb", "psubw", "psubd", "psubq", "psubusw", "pmullw", "pmulhw", "pmulld", "pmuludq",
     "pcmpeqb", "pcmpeqw", "pcmpeqd", "pcmpeqq", "pcmpgtb", "pcmpgtw", "pcmpgtd",
     "psllw", "pslld", "psllq", "pslldq", "psrlw", "psrld", "psrlq", "psrldq", "psraw",
     "pmovsxbw", "pmovsxwd", "pmovzxbw", "pmovzxwd", "pabsw", "pabsd",
-    "pmaxud", "pextrq", "pinsrq", "punpcklbw", "punpckhbw", "punpcklwd", "punpckhwd",
+    "pminud", "pmaxud", "psadbw", "pextrq", "pinsrq", "punpcklbw", "punpckhbw", "punpcklwd", "punpckhwd",
     "punpckldq", "punpckhdq", "punpcklqdq", "punpckhqdq", "ptest",
+}
+
+EVEX_MNEMONICS = {
+    "vpxord", "vpxorq", "vpandd", "vpandq", "vpord", "vporq",
+    "vpternlogd", "vpternlogq", "kmovw", "kmovq", "vextracti32x4",
 }
 
 X86_GPR_MAP = {
@@ -268,7 +273,8 @@ def audit_c_amd64_S_and_masm() -> int:
             assert not re.search(rf"\b{forbidden}\b", m_body), f"{masm_name}:{fn} touches callee-saved {forbidden}"
 
         if fn not in X86_AVX512_EVEX_KERNELS:
-            assert not re.search(r"\b(?:vpxord|vpxorq|vpandd|vpandq|vpord|vporq|vpternlog)\b|%zmm|%k[0-7]", s_body), (
+            evex_re = "|".join(sorted(EVEX_MNEMONICS, key=len, reverse=True))
+            assert not re.search(rf"\b(?:{evex_re}|vpternlog)\b|%zmm|%k[0-7]", s_body), (
                 f"{s_name}:{fn} uses EVEX-only mnemonic or register in non-AVX-512 kernel"
             )
 

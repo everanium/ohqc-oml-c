@@ -6,7 +6,7 @@ Standalone verification, benchmarking, and assembly code-generation scripts for 
 
 ### 1. `verify_cross_kat.py`
 
-Cross-language tier-by-tier and full Cartesian product (`Go[tier_A] x C[tier_B]`) KAT parity harness comparing Go (`ohqc-oml`) and C (`ohqc-oml-c`) across ML-KEM-768, ML-KEM-1024, OHQC-OML-1, OHQC-OML-3, and OHQC-OML-5 deterministic key generation, encapsulation, decapsulation, implicit-rejection ciphertext tampering, and runtime tier introspection across all execution tiers (`purego` <-> `purec`, `pclmul`, `avx2`, `avx512` on x86-64, `purec` and `arm64` under `qemu-aarch64-static -cpu max` or native aarch64, and Big-Endian s390x under `qemu-s390x-static`), asserting 100% bit-for-bit equality. Supports `--full` for extended multi-vector suites across all parameter sets. Resolves the Go repositories via `OHQC_OML_GO_DIR` and `OHQC_GO_DIR` or adjacent relative paths (`../ohqc-oml` and `../ohqc`).
+Cross-language tier-by-tier and full Cartesian product (Go tier A x C tier B) KAT parity harness comparing Go (`ohqc-oml`, backed by `ohqc`) and C (`ohqc-oml-c`, backed by `ohqc-c`) across ML-KEM-768, ML-KEM-1024, OHQC-OML-1, OHQC-OML-3, and OHQC-OML-5 deterministic key generation (including 320-bit division-free Floyd fixed-weight sampling), encapsulation, Soft-Margin GMD-RS + ML-KEM decapsulation, implicit-rejection ciphertext tampering, and runtime tier introspection across all execution tiers (`purego` <-> `purec`, `pclmul`, `avx2`, `avx512` on x86-64, `purec` and `arm64` under `qemu-aarch64-static -cpu max` or native aarch64, and Big-Endian s390x under `qemu-s390x-static`), asserting 100% bit-for-bit equality. Supports `--full` for extended multi-vector suites across all parameter sets. Resolves the Go repositories via `OHQC_OML_GO_DIR` and `OHQC_GO_DIR` or adjacent relative paths (`../ohqc-oml` and `../ohqc`).
 
 ```bash
 python3 scripts/verify_cross_kat.py
@@ -15,10 +15,11 @@ OHQC_OML_GO_DIR=/path/to/ohqc-oml OHQC_GO_DIR=/path/to/ohqc python3 scripts/veri
 
 ### 2. `run_bench.py`
 
-Automated multi-tier benchmark runner executing `./ohqc_oml_test --bench` across all supported hardware dispatch tiers on the current host (`purec`, `pclmul`, `avx2`, `avx512` on x86-64; `purec`, `arm64` on aarch64) and printing a consolidated Markdown table with latency (ns/op) and cycle counts (cycles/op).
+Automated multi-tier benchmark runner executing `./ohqc_oml_test --bench` across all supported hardware dispatch tiers on the current host (`purec`, `pclmul`, `avx2`, `avx512` on x86-64; `purec`, `arm64` on aarch64) and printing a consolidated Markdown table with latency (ns/op) and cycle counts (cycles/op). Honors `OHQC_DISABLE_AVX2_SUBFEAT=1` for benchmarking baseline AVX2 without VEX `VPCLMULQDQ` / GFNI sub-features.
 
 ```bash
 python3 scripts/run_bench.py
+OHQC_DISABLE_AVX2_SUBFEAT=1 ./ohqc_oml_test --bench --tier=avx2
 ```
 
 ### 3. `gen_msvc_asm.py`
