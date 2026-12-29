@@ -39,11 +39,11 @@ extern "C" {
  * 1. Version & Size Constants
  * ========================================================================= */
 
-#define OHQC_OML_VERSION                "0.2.0"
-#define OHQC_OML_VERSION_STRING         "0.2.0"
+#define OHQC_OML_VERSION                "0.2.1"
+#define OHQC_OML_VERSION_STRING         "0.2.1"
 #define OHQC_OML_VERSION_MAJOR          0
 #define OHQC_OML_VERSION_MINOR          2
-#define OHQC_OML_VERSION_PATCH          0
+#define OHQC_OML_VERSION_PATCH          1
 
 /* Common seed, digest, and shared-secret sizes (bytes) */
 #define OHQC_OML_SECRET_KEY_SEED_SIZE   96
@@ -53,7 +53,7 @@ extern "C" {
 #define OHQC_OML_PK_DIGEST_SIZE         32
 
 /* OHQC-OML-1 (NIST Security Category 1: OHQC-1 [n=17669, weights 73/76,76,
- * 320-bit Floyd, Soft-Margin GMD-RS DFR <= 2^-138.53] + Cloaked ML-KEM-768; 0 B overhead) */
+ * 320-bit Floyd, Soft-Margin GMD-RS DFR <= 2^-138.52] + Cloaked ML-KEM-768; 0 B overhead) */
 #define OHQC_OML1_PARAM_ID              1
 #define OHQC_OML1_MLKEM_K               3
 #define OHQC_OML1_OHQC_PK_SIZE          2241
@@ -74,7 +74,7 @@ extern "C" {
 #define OHQC_OML1_ENCAPS_COINS_SIZE     64
 
 /* OHQC-OML-3 (NIST Security Category 3: OHQC-3 [n=35851, weights 109/116,116,
- * 320-bit Floyd, Soft-Margin GMD-RS DFR <= 2^-204.58] + Cloaked ML-KEM-1024; 0 B overhead) */
+ * 320-bit Floyd, Soft-Margin GMD-RS DFR <= 2^-204.57] + Cloaked ML-KEM-1024; 0 B overhead) */
 #define OHQC_OML3_PARAM_ID              3
 #define OHQC_OML3_MLKEM_K               4
 #define OHQC_OML3_OHQC_PK_SIZE          4514
@@ -139,7 +139,7 @@ typedef enum {
     OHQC_OML_TIER_ARM64  = 5
 } ohqc_oml_tier_t;
 
-/* Returns the library semantic version string ("0.2.0"). */
+/* Returns the library semantic version string ("0.2.1"). */
 OHQC_OML_API const char *ohqc_oml_version(void);
 
 /* Returns the name of the active dispatch tier ("avx512", "avx2", "pclmul",

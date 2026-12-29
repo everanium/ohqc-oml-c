@@ -24,16 +24,16 @@ Companion Go + Plan 9 Assembly reference library: **[everanium/ohqc-oml](https:/
 
 | Macro | Value | Description |
 | :--- | :---: | :--- |
-| `OHQC_OML_VERSION` | `"0.2.0"` | Null-terminated semantic version string |
-| `OHQC_OML_VERSION_STRING` | `"0.2.0"` | Alias for `OHQC_OML_VERSION` |
+| `OHQC_OML_VERSION` | `"0.2.1"` | Null-terminated semantic version string |
+| `OHQC_OML_VERSION_STRING` | `"0.2.1"` | Alias for `OHQC_OML_VERSION` |
 | `OHQC_OML_VERSION_MAJOR` | `0` | Major version number |
 | `OHQC_OML_VERSION_MINOR` | `2` | Minor version number |
-| `OHQC_OML_VERSION_PATCH` | `0` | Patch version number |
+| `OHQC_OML_VERSION_PATCH` | `1` | Patch version number |
 | `OHQC_OML_API` | platform-specific | Shared-library symbol export attribute (`__attribute__((visibility("default")))` or `__declspec(dllexport)`); `libohqc_oml.so` exports strictly `ohqc_oml*` symbols while compiling internal `ohqc-c` objects with hidden visibility (`-DOHQC_API=`) |
 
 #### 1.2 Parameter and Wire-Size Constants
 
-Each parameter set pairs an asymmetrically and symmetrically hardened OHQC-{1,3,5} code-based backbone (elevated Hamming weights 73 / 76, 76; 109 / 116, 116; 141 / 152, 152 over primitive prime degrees n in {17,669, 35,851, 57,637}, 320-bit division-free 10-limb Floyd fixed-weight sampler with per-vector TV <= 2^-299.61, constant-time coset-equivariant Soft-Margin GMD-RS concatenated decoder with certified Model 2 DFR <= 2^-138.53 / <= 2^-204.58 / <= 2^-263.31, and Origami-512 / `OrigamiAONT` hardening) with an Origami-512-cloaked NIST FIPS 203 ML-KEM-{768,1024} rung at zero wire-byte increase:
+Each parameter set pairs an asymmetrically and symmetrically hardened OHQC-{1,3,5} code-based backbone (elevated Hamming weights 73 / 76, 76; 109 / 116, 116; 141 / 152, 152 over primitive prime degrees n in {17,669, 35,851, 57,637}, 320-bit division-free 10-limb Floyd fixed-weight sampler with per-vector TV <= 2^-299.61, constant-time coset-equivariant Soft-Margin GMD-RS concatenated decoder with certified Model 2 DFR <= 2^-138.52 / <= 2^-204.57 / <= 2^-263.31, and Origami-512 / `OrigamiAONT` hardening) with an Origami-512-cloaked NIST FIPS 203 ML-KEM-{768,1024} rung at zero wire-byte increase:
 
 | Macro (N in {1, 3, 5}) | OHQC-OML-1 | OHQC-OML-3 | OHQC-OML-5 | Description |
 | :--- | :---: | :---: | :---: | :--- |
@@ -81,7 +81,7 @@ Value-type structs (containing zero heap pointers and zero external header depen
 
 | Function | C Prototype (`ohqc_oml.h`) | Description |
 | :--- | :--- | :--- |
-| `ohqc_oml_version` | `const char *ohqc_oml_version(void)` | Returns `"0.2.0"` |
+| `ohqc_oml_version` | `const char *ohqc_oml_version(void)` | Returns `"0.2.1"` |
 | `ohqc_oml_tier` | `const char *ohqc_oml_tier(void)` | Returns active dispatch tier name (`"avx512"`, `"avx2"`, `"pclmul"`, `"arm64"`, or `"purec"`) |
 | `ohqc_oml_tier_code` | `ohqc_oml_tier_t ohqc_oml_tier_code(void)` | Returns active `ohqc_oml_tier_t` value (`OHQC_OML_TIER_PUREC`..`OHQC_OML_TIER_ARM64`) |
 | `ohqc_oml_available_tiers` | `size_t ohqc_oml_available_tiers(const char **out, size_t max_out)` | Populates `out[0..count-1]` with supported tier names on the host CPU (up to `max_out` entries) and returns total supported tier count (safe when `out` is `NULL`) |
@@ -151,7 +151,7 @@ Exact byte-for-byte NIST FIPS 203 deterministic entry points exposing the intern
 | `pqclean/crypto_kem/ohqc-oml-3/clean/` | `PQCLEAN_OHQCOML3_CLEAN` | `PQCLEAN_OHQC_OML_3_CLEAN` | `"OHQC-OML-3"` | 96 / 6,082 / 10,546 / 32 B |
 | `pqclean/crypto_kem/ohqc-oml-5/clean/` | `PQCLEAN_OHQCOML5_CLEAN` | `PQCLEAN_OHQC_OML_5_CLEAN` | `"OHQC-OML-5"` | 96 / 8,805 / 15,989 / 32 B |
 
-Each `api.h` defines `_CRYPTO_SECRETKEYBYTES`, `_CRYPTO_PUBLICKEYBYTES`, `_CRYPTO_CIPHERTEXTBYTES`, `_CRYPTO_BYTES`, `_CRYPTO_ALGNAME`, `_CRYPTO_VERSION` (`"0.2.0"`), and 5 functions (`0` on success, `-1` on invalid public key):
+Each `api.h` defines `_CRYPTO_SECRETKEYBYTES`, `_CRYPTO_PUBLICKEYBYTES`, `_CRYPTO_CIPHERTEXTBYTES`, `_CRYPTO_BYTES`, `_CRYPTO_ALGNAME`, `_CRYPTO_VERSION` (`"0.2.1"`), and 5 functions (`0` on success, `-1` on invalid public key):
 ```c
 int <NS>_crypto_kem_keypair_derand(uint8_t *pk, uint8_t *sk, const uint8_t *coins);
 int <NS>_crypto_kem_keypair(uint8_t *pk, uint8_t *sk);
@@ -169,7 +169,7 @@ Define `PQCLEAN_HAS_RANDOMBYTES` when linking against PQClean's external `random
 | `supercop/crypto_kem/ohqcoml3/ref/` | `crypto_kem` | `ohqc_oml3_keygen`, `ohqc_oml3_encaps`, `ohqc_oml3_decaps_seed` | 96 / 6,082 / 10,546 / 32 B |
 | `supercop/crypto_kem/ohqcoml5/ref/` | `crypto_kem` | `ohqc_oml5_keygen`, `ohqc_oml5_encaps`, `ohqc_oml5_decaps_seed` | 96 / 8,805 / 15,989 / 32 B |
 
-Each `api.h` defines `CRYPTO_SECRETKEYBYTES`, `CRYPTO_PUBLICKEYBYTES`, `CRYPTO_CIPHERTEXTBYTES`, `CRYPTO_BYTES`, `CRYPTO_VERSION` (`"0.2.0"`), and:
+Each `api.h` defines `CRYPTO_SECRETKEYBYTES`, `CRYPTO_PUBLICKEYBYTES`, `CRYPTO_CIPHERTEXTBYTES`, `CRYPTO_BYTES`, `CRYPTO_VERSION` (`"0.2.1"`), and:
 ```c
 int crypto_kem_keypair(unsigned char *pk, unsigned char *sk);
 int crypto_kem_enc(unsigned char *c, unsigned char *k, const unsigned char *pk);
