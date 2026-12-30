@@ -5,12 +5,13 @@ C99 + Assembly reference implementation of the **OHQC-OML** hybrid post-quantum 
 2. **Epistemic Ciphertext Cloaking of the Lattice Strand (`"OHQC-OML-v1-CLOAK"`)**: Masks the serialized ML-KEM ciphertext `ct_2` at zero extra wire bytes under a pseudorandom pad derived via `OrigamiDerive` from the OHQC shared secret `ss_1`, `pk_digest`, and H(`ct_1`). Without breaking the OHQC quasi-cyclic syndrome-decoding ciphertext `ct_1`, an external observer sees a uniform random bitstring in place of the (u, v) Module-LWE ciphertext components.
 3. **Strict Dual Public-Key Canonicality & Constant-Time Zero-Allocation Execution**: Enforces both OHQC unused trailing-bit rejection (`0xE0`, `0xF8`, `0xE0`) and the mandatory FIPS 203 Section 7.2 constant-time < 3329 encapsulation-key modulus check across all 256 * k 12-bit polynomial coefficients, paired with unconditional Fujisaki-Okamoto re-encryption in both strands, zero dynamic heap allocations, zero hardware integer division instructions, zero secret-indexed lookup tables, and canary-verified stack/SIMD/GPR scrubbing across all execution tiers.
 
-Built on **[everanium/ohqc-c](https://github.com/everanium/ohqc-c)**. Companion Go + Assembly reference library: **[everanium/ohqc-oml](https://github.com/everanium/ohqc-oml)**.
+Paper (Preprint): **[OHQC, OHQC-OML, and Origami-512 (Zenodo DOI: 10.5281/zenodo.25777781)](https://doi.org/10.5281/zenodo.25777781)**. Built on **[everanium/ohqc-c](https://github.com/everanium/ohqc-c)**. Companion Go + Assembly reference library: **[everanium/ohqc-oml](https://github.com/everanium/ohqc-oml)**.
 
 [![C Standard: C99 / C11](https://img.shields.io/badge/C-C99_%2F_C11-blue.svg)](ohqc_oml.h)
 [![static-analysis: passing](https://img.shields.io/badge/static--analysis-passing-green)](Makefile)
 [![Coverage](https://img.shields.io/badge/coverage-98%25-brightgreen)](https://github.com/everanium/ohqc-oml-c)
 [![License: Apache-2.0 / MIT](https://img.shields.io/badge/License-Apache_2.0_OR_MIT-blue.svg)](#license)
+[![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25777781-blue.svg)](https://doi.org/10.5281/zenodo.25777781)
 
 ---
 
